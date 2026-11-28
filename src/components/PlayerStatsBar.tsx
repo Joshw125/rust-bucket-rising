@@ -7,9 +7,32 @@ import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { motion } from 'framer-motion';
-import type { Player, SystemType, CardInstance, MissionInstance, ActionCard } from '@shared/types';
-import { SYSTEM_CONFIG, MAX_POWER } from '@shared/data/constants';
+import type { Player, SystemType, CardInstance, MissionInstance, ActionCard, InstallActivatedAbility } from '@shared/types';
+import { SYSTEMS, SYSTEM_CONFIG, MAX_POWER } from '@shared/data/constants';
 import { Card, MissionCard } from './Card';
+import { ReallocateModal } from './ReallocateModal';
+import { useGameStore } from '@/hooks';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helper: does the player have an upgrade (tuning chip install / gear / trophy)
+// doubling this system ability? Mirrors the engine's hasAbilityUpgrade check.
+// ─────────────────────────────────────────────────────────────────────────────
+
+function playerHasAbilityUpgrade(player: Player, system: SystemType, abilityIndex: number): boolean {
+  for (const sys of SYSTEMS) {
+    const install = player.installations[sys];
+    if (install && install.type === 'action') {
+      const up = install.installData?.abilityUpgrade;
+      if (up && up.system === system && up.abilityIndex === abilityIndex) return true;
+    }
+    const gearUp = player.gearInstallations[sys]?.rewardData?.abilityUpgrade;
+    if (gearUp && gearUp.system === system && gearUp.abilityIndex === abilityIndex) return true;
+  }
+  return player.trophies.some(t => {
+    const up = t.rewardData?.abilityUpgrade;
+    return !!up && up.system === system && up.abilityIndex === abilityIndex;
+  });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -106,6 +129,7 @@ interface SystemPanelProps {
 
 function SystemPanel({ system, player, isCurrentPlayer, onActivate }: SystemPanelProps) {
   const config = SYSTEM_CONFIG[system];
+  const engine = useGameStore((s) => s.engine);
   const currentPower = player.currentPower[system];
   const usedAbilities = player.usedSystemAbilities?.[system] ?? [];
 
@@ -132,7 +156,11 @@ function SystemPanel({ system, player, isCurrentPlayer, onActivate }: SystemPane
       <div className="flex gap-1 mt-1">
         {config.abilities.map((ability, idx) => {
           const isUsed = usedAbilities[idx] ?? false;
-          const canActivate = isCurrentPlayer && currentPower >= ability.cost && !isUsed;
+          const cost = engine ? engine.getAbilityCost(player, system, idx) : ability.cost;
+          const description = ability.upgradedDescription && playerHasAbilityUpgrade(player, system, idx)
+            ? ability.upgradedDescription
+            : ability.description;
+          const canActivate = isCurrentPlayer && currentPower >= cost && !isUsed;
 
           return (
             <button
@@ -146,10 +174,10 @@ function SystemPanel({ system, player, isCurrentPlayer, onActivate }: SystemPane
               )}
               onClick={() => canActivate && onActivate?.(idx)}
               disabled={!canActivate}
-              title={ability.description}
+              title={description}
               style={canActivate ? { color: config.color } : undefined}
             >
-              {ability.cost}⚡
+              {cost}⚡
             </button>
           );
         })}
@@ -218,14 +246,261 @@ function GearPreview({
   );
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Activated Install Ability Row (v4)
+// "Use" button for installed cards / gear carrying installData.activated /
+// rewardData.activated. Opens a kind-specific picker and dispatches
+// USE_INSTALL_ABILITY.
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface ActivatedAbilityRowProps {
+  system: SystemType;
+  source: 'installation' | 'gear';
+  instanceId: string;
+  sourceTitle: string;
+  ability: InstallActivatedAbility;
+  player: Player;
+  isCurrentPlayer: boolean;
+  allPlayers?: Player[];
+}
+
+function ActivatedAbilityRow({
+  system,
+  source,
+  instanceId,
+  sourceTitle,
+  ability,
+  player,
+  isCurrentPlayer,
+  allPlayers,
+}: ActivatedAbilityRowProps) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const [picker, setPicker] = useState<'reallocate' | 'target' | 'convert' | 'discard' | null>(null);
+  const [convertAmount, setConvertAmount] = useState(1);
+
+  const uses = player.usedInstallAbilities?.[instanceId] ?? 0;
+  const hasUsesLeft = ability.usesPerTurn === undefined || uses < ability.usesPerTurn;
+
+  // Kind-specific preconditions so the button isn't enabled when it can't resolve
+  let kindOk = true;
+  if (ability.kind === 'reallocate') {
+    kindOk = SYSTEMS.some(sys => player.currentPower[sys] > 0);
+  } else if (ability.kind === 'moveToPlayerLocation') {
+    kindOk = !!allPlayers?.some(p => p.id !== player.id && p.location !== player.location);
+  } else if (ability.kind === 'weaponsToCredits') {
+    kindOk = player.currentPower.weapons >= 1;
+  } else if (ability.kind === 'discardForPower') {
+    kindOk = player.hand.length > 0;
+  }
+
+  const enabled = isCurrentPlayer && hasUsesLeft && kindOk;
+
+  const openPicker = () => {
+    if (!enabled) return;
+    switch (ability.kind) {
+      case 'reallocate':
+        setPicker('reallocate');
+        break;
+      case 'moveToPlayerLocation':
+        setPicker('target');
+        break;
+      case 'weaponsToCredits':
+        setConvertAmount(Math.max(1, Math.min(ability.amount ?? 1, player.currentPower.weapons)));
+        setPicker('convert');
+        break;
+      case 'discardForPower':
+        setPicker('discard');
+        break;
+    }
+  };
+
+  const fireAbility = (payload: {
+    reallocations?: Array<{ from: SystemType; to: SystemType; amount: number }>;
+    targetPlayerId?: number;
+    convertAmount?: number;
+    discardCardInstanceId?: string;
+  }) => {
+    setPicker(null);
+    dispatch({ type: 'USE_INSTALL_ABILITY', system, source, ...payload });
+  };
+
+  const validTargets = (allPlayers ?? []).filter(p => p.id !== player.id && p.location !== player.location);
+  const maxConvert = Math.max(1, Math.min(ability.amount ?? 1, player.currentPower.weapons));
+
+  return (
+    <div className="flex items-center gap-2 text-[10px]">
+      <button
+        className={clsx(
+          'flex-none px-1.5 py-0.5 rounded font-bold transition-all',
+          enabled
+            ? 'bg-amber-500 hover:bg-amber-400 text-slate-900'
+            : 'bg-slate-800 text-slate-600 cursor-not-allowed',
+        )}
+        onClick={openPicker}
+        disabled={!enabled}
+        title={ability.description}
+      >
+        Use
+      </button>
+      <span className="text-slate-400 flex-1 truncate" title={ability.description}>
+        {ability.description}
+      </span>
+      {ability.usesPerTurn !== undefined && (
+        <span className={clsx('flex-none', hasUsesLeft ? 'text-slate-500' : 'text-slate-600 line-through')}>
+          {uses}/{ability.usesPerTurn}
+        </span>
+      )}
+
+      {/* Reallocate picker */}
+      {picker === 'reallocate' && (
+        <ReallocateModal
+          title={sourceTitle}
+          subtitle={`Move up to ${ability.amount ?? 1}⚡ between your systems`}
+          maxAmount={ability.amount ?? 1}
+          player={player}
+          skipLabel="Cancel"
+          onConfirm={(reallocations) => fireAbility({ reallocations })}
+          onSkip={() => setPicker(null)}
+        />
+      )}
+
+      {/* Target picker (Pursuit Drive: jump to an opponent's location) */}
+      {picker === 'target' && createPortal(
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="game-panel p-4 max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="text-center mb-3">
+              <div className="text-amber-400 font-bold text-sm">{sourceTitle}</div>
+              <div className="text-slate-400 text-xs mt-0.5">Jump to a player at a different location</div>
+            </div>
+            <div className="space-y-2 mb-3">
+              {validTargets.map(p => (
+                <button
+                  key={p.id}
+                  className="w-full p-2 rounded-lg font-semibold text-sm text-white bg-slate-700 hover:bg-engines/30 transition-all border border-slate-600 hover:border-engines flex items-center justify-between"
+                  onClick={() => fireAbility({ targetPlayerId: p.id })}
+                >
+                  <span>{p.name}</span>
+                  <span className="text-slate-400 text-xs">📍 Location {p.location}</span>
+                </button>
+              ))}
+            </div>
+            <button
+              className="w-full py-2 rounded-lg font-semibold text-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all"
+              onClick={() => setPicker(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Convert picker (Intimidation install: Weapons ⚡ → credits) */}
+      {picker === 'convert' && createPortal(
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="game-panel p-4 max-w-xs w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="text-center mb-3">
+              <div className="text-amber-400 font-bold text-sm">{sourceTitle}</div>
+              <div className="text-slate-400 text-xs mt-0.5">Convert Weapons ⚡ into Credits</div>
+            </div>
+            <div className="flex items-center justify-center gap-2 mb-3">
+              <button
+                className={clsx(
+                  'w-7 h-7 rounded flex items-center justify-center font-bold text-sm transition-all',
+                  convertAmount > 1
+                    ? 'bg-slate-600 hover:bg-slate-500 text-white'
+                    : 'bg-slate-800 text-slate-600 cursor-not-allowed',
+                )}
+                onClick={() => setConvertAmount(Math.max(1, convertAmount - 1))}
+                disabled={convertAmount <= 1}
+              >
+                −
+              </button>
+              <span className="w-20 text-center text-lg font-bold text-amber-400">
+                {convertAmount}⚡ → ${convertAmount}
+              </span>
+              <button
+                className={clsx(
+                  'w-7 h-7 rounded flex items-center justify-center font-bold text-sm transition-all',
+                  convertAmount < maxConvert
+                    ? 'bg-slate-600 hover:bg-slate-500 text-white'
+                    : 'bg-slate-800 text-slate-600 cursor-not-allowed',
+                )}
+                onClick={() => setConvertAmount(Math.min(maxConvert, convertAmount + 1))}
+                disabled={convertAmount >= maxConvert}
+              >
+                +
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button
+                className="flex-1 py-2 rounded-lg font-semibold text-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all"
+                onClick={() => setPicker(null)}
+              >
+                Cancel
+              </button>
+              <button
+                className="flex-1 py-2 rounded-lg font-bold text-sm bg-amber-500 hover:bg-amber-400 text-slate-900 transition-all"
+                onClick={() => fireAbility({ convertAmount })}
+              >
+                Convert
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* Discard picker (Scrap Furnace: discard a card for ⚡) */}
+      {picker === 'discard' && createPortal(
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="game-panel p-4 max-w-2xl max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="text-center mb-3">
+              <div className="text-amber-400 font-bold text-sm">{sourceTitle}</div>
+              <div className="text-slate-400 text-xs mt-0.5">Discard a card from hand</div>
+            </div>
+            <div className="flex gap-2 flex-wrap justify-center mb-3">
+              {player.hand.map(card => (
+                <div key={card.instanceId} className="relative group">
+                  <Card card={card} size="small" />
+                  <button
+                    className="absolute inset-0 bg-amber-500/0 group-hover:bg-amber-500/30 transition-colors rounded flex items-center justify-center opacity-0 group-hover:opacity-100"
+                    onClick={() => fireAbility({ discardCardInstanceId: card.instanceId })}
+                  >
+                    <span className="bg-amber-500 text-slate-900 px-2 py-1 rounded text-xs font-bold">Discard</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button
+              className="w-full py-2 rounded-lg font-semibold text-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all"
+              onClick={() => setPicker(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
+
 export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivate, allPlayers }: ExpandedSystemPanelProps) {
   const config = SYSTEM_CONFIG[system];
+  const engine = useGameStore((s) => s.engine);
   const currentPower = player.currentPower[system];
   const usedAbilities = player.usedSystemAbilities?.[system] ?? [];
 
   // Get installed card and gear for this system
   const installedCard = player.installations[system];
   const installedGear = player.gearInstallations[system];
+
+  // v4: activated abilities carried by the installed card / gear
+  const installActivated = installedCard && installedCard.type === 'action'
+    ? installedCard.installData?.activated
+    : undefined;
+  const gearActivated = installedGear?.rewardData?.activated;
 
   // Hover state for previews
   const [hoveringCard, setHoveringCard] = useState(false);
@@ -285,6 +560,18 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
               {hoveringCard && <InstallationPreview card={installedCard} hoverPos={cardHoverPos} />}
             </div>
           )}
+          {installedCard && installActivated && (
+            <ActivatedAbilityRow
+              system={system}
+              source="installation"
+              instanceId={installedCard.instanceId}
+              sourceTitle={installedCard.title}
+              ability={installActivated}
+              player={player}
+              isCurrentPlayer={isCurrentPlayer}
+              allPlayers={allPlayers}
+            />
+          )}
           {installedGear && (
             <div
               className="relative flex items-center gap-2 text-xs cursor-pointer hover:bg-slate-700/50 rounded px-1 -mx-1"
@@ -301,6 +588,18 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
               {hoveringGear && <GearPreview mission={installedGear} hoverPos={gearHoverPos} />}
             </div>
           )}
+          {installedGear && gearActivated && (
+            <ActivatedAbilityRow
+              system={system}
+              source="gear"
+              instanceId={installedGear.instanceId}
+              sourceTitle={installedGear.title}
+              ability={gearActivated}
+              player={player}
+              isCurrentPlayer={isCurrentPlayer}
+              allPlayers={allPlayers}
+            />
+          )}
         </div>
       )}
 
@@ -308,13 +607,20 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
       <div className="divide-y divide-slate-800">
         {config.abilities.map((ability, idx) => {
           const isUsed = usedAbilities[idx] ?? false;
+          // Effective cost from the engine (Weapons Core discount, Scrambled
+          // Controls surcharge); falls back to SYSTEM_CONFIG base cost.
+          const cost = engine ? engine.getAbilityCost(player, system, idx) : ability.cost;
+          // Show the upgraded text when a tuning chip / gear / trophy doubles this ability
+          const description = ability.upgradedDescription && playerHasAbilityUpgrade(player, system, idx)
+            ? ability.upgradedDescription
+            : ability.description;
           // Check if ability requires targets and none are available
           const hasValidTargets = !ability.requiresTarget || !allPlayers || (
             ability.targetType === 'playerAtLocation'
               ? allPlayers.some(p => p.id !== player.id && p.location === player.location)
               : allPlayers.some(p => p.id !== player.id)
           );
-          const canActivate = isCurrentPlayer && currentPower >= ability.cost && !isUsed && hasValidTargets;
+          const canActivate = isCurrentPlayer && currentPower >= cost && !isUsed && hasValidTargets;
 
           return (
             <div
@@ -340,7 +646,7 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
                 onClick={() => canActivate && onActivate?.(idx)}
                 disabled={!canActivate}
               >
-                {ability.cost}⚡
+                {cost}⚡
               </button>
 
               {/* Ability description */}
@@ -351,7 +657,7 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
                   isUsed && 'line-through',
                 )}
               >
-                {ability.description}
+                {description}
               </span>
             </div>
           );
@@ -414,6 +720,7 @@ export function PlayerStatsBar({
           src={captainImg}
           alt={player.captain.name}
           className="w-16 h-12 rounded object-cover border border-amber-600/50"
+          onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
         />
         <div className="text-left">
           <div className="text-amber-400 font-bold">{player.name}</div>

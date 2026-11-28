@@ -1,0 +1,615 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// RUST BUCKET RISING - v4 Mechanics Tests
+// Covers the GenCon-build ruleset: 2⚡/4⚡ Weapons abilities, captain arrays and
+// abilities, tuning chips, rule-bender installs, new T2/T3 cards, market rules.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+import { describe, it, expect, beforeEach } from 'vitest';
+import {
+  GameEngine,
+  createCardInstance,
+  resetInstanceIdCounter,
+  getTotalPower,
+} from './GameEngine.js';
+import { CAPTAINS, getCaptainById } from '../data/captains.js';
+import { TIER_1_CARDS, TIER_2_CARDS, TIER_3_CARDS, ALL_ACTION_CARDS, STARTING_CARDS } from '../data/cards.js';
+import type { ActionCard, CardInstance, Captain } from '../types/index.js';
+
+function cap(id: string): Captain {
+  return getCaptainById(id)!;
+}
+
+function findCard(title: string): ActionCard {
+  const card = ALL_ACTION_CARDS.find(c => c.title === title);
+  if (!card) throw new Error(`No card titled ${title}`);
+  return card;
+}
+
+/** Install a card instance directly into a player's system slot (bypasses cost). */
+function installDirect(engine: GameEngine, playerId: number, title: string, system: 'weapons' | 'computers' | 'engines' | 'logistics'): CardInstance {
+  const inst = createCardInstance(findCard(title));
+  const player = engine.getPlayer(playerId)!;
+  player.installations[system] = inst;
+  // Recalc max power the way the engine would
+  engine['recalcMaxPower'](player);
+  return inst;
+}
+
+function newGame(captainIds: string[] = ['navigator', 'scrapper']): GameEngine {
+  return new GameEngine(captainIds.map((id, i) => ({ name: `P${i + 1}`, captain: cap(id) })));
+}
+
+beforeEach(() => {
+  resetInstanceIdCounter();
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Data sanity: pool sizes and the fame law
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 card data', () => {
+  it('has the v4 pool sizes: 5 T1, 37 T2, 11 T3', () => {
+    expect(TIER_1_CARDS).toHaveLength(5);
+    expect(TIER_2_CARDS).toHaveLength(37);
+    expect(TIER_3_CARDS).toHaveLength(11);
+  });
+
+  it('enforces the fame law: cost 5–6 → fame 1, cost 7+ → fame 2', () => {
+    for (const card of ALL_ACTION_CARDS) {
+      if (card.cost >= 7) {
+        expect(card.fame, `${card.title} (cost ${card.cost})`).toBe(2);
+      } else if (card.cost >= 5) {
+        expect(card.fame, `${card.title} (cost ${card.cost})`).toBe(1);
+      } else {
+        expect(card.fame ?? 0, `${card.title} (cost ${card.cost})`).toBe(0);
+      }
+    }
+  });
+
+  it('has 12 captains, all with starting arrays', () => {
+    expect(CAPTAINS).toHaveLength(12);
+    for (const captain of CAPTAINS) {
+      expect(getTotalPower(captain.startingArray), captain.name).toBe(5);
+    }
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// System abilities: 2⚡/4⚡ weapons, Weapons Core discount, tuning chips
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 system abilities', () => {
+  it('Weapons abilities cost 2⚡ (give at location) and 3⚡ (pass from hand)', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    expect(engine.getAbilityCost(player, 'weapons', 0)).toBe(2);
+    expect(engine.getAbilityCost(player, 'weapons', 1)).toBe(3);
+  });
+
+  it('Weapons Core install reduces Weapons ability costs by 1 (min 1)', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Weapons Core', 'weapons');
+    expect(engine.getAbilityCost(player, 'weapons', 0)).toBe(1);
+    expect(engine.getAbilityCost(player, 'weapons', 1)).toBe(2);
+  });
+
+  it('Weapons 3⚡: passes a hazard from hand to any player (triggers fire, hand count drops)', () => {
+    const engine = newGame(['veteran', 'scrapper']);
+    const vet = engine.getPlayer(0)!;
+    const target = engine.getPlayer(1)!;
+    target.location = 5; // anywhere works
+
+    // No hazard in hand → ability unavailable
+    vet.currentPower.weapons = 6;
+    expect(engine.canActivateSystem(vet, 'weapons', 1)).toBe(false);
+
+    // Hand the Veteran a hazard
+    const state = engine.getState();
+    const hz = state.hazardDeck.pop()!;
+    vet.hand.push(hz);
+    vet.hazardsInDeck = 1;
+
+    expect(engine.canActivateSystem(vet, 'weapons', 1)).toBe(true);
+    const powerBefore = vet.currentPower.weapons;
+    expect(engine.activateSystem(vet, 'weapons', 1, target.id)).toBe(true);
+
+    expect(vet.currentPower.weapons).toBe(powerBefore - 3 + 1); // -3 cost, +1 Veteran on-give
+    expect(vet.hand.filter(c => c.type === 'hazard')).toHaveLength(0);
+    expect(vet.hazardsInDeck).toBe(0);
+    expect(target.hazardsInDeck).toBe(1);
+    expect(target.discard[target.discard.length - 1].instanceId).toBe(hz.instanceId);
+  });
+
+  it('Overclocked Processor: the Computers 1⚡ ability draws 2', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Overclocked Processor', 'computers');
+    player.currentPower.computers = 3;
+    const handBefore = player.hand.length;
+    expect(engine.activateSystem(player, 'computers', 0)).toBe(true);
+    expect(player.hand.length).toBe(handBefore + 2);
+  });
+
+  it('Bulk Contracts: the Logistics 1⚡ ability yields 2 credits', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Bulk Contracts', 'logistics');
+    player.currentPower.logistics = 2;
+    const creditsBefore = player.credits;
+    expect(engine.activateSystem(player, 'logistics', 0)).toBe(true);
+    expect(player.credits).toBe(creditsBefore + 2);
+  });
+
+  it('Strategist: the Computers 3⚡ ability draws 4 and keeps 2', () => {
+    const engine = newGame(['strategist', 'scrapper']);
+    const player = engine.getCurrentPlayer();
+    player.currentPower.computers = 3;
+    // Ensure the deck can serve 4 cards
+    expect(engine.activateSystem(player, 'computers', 1)).toBe(true);
+    const pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('draw3keep1');
+    expect(pending?.data?.cards?.length).toBe(4);
+    expect(pending?.data?.amount).toBe(2);
+
+    const handBefore = player.hand.length; // includes the 4 drawn
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: [0, 1] });
+    expect(player.hand.length).toBe(handBefore - 2); // discarded 2 of the 4
+  });
+
+  it('Pirate Weapons abilities have no once-per-turn limit', () => {
+    const engine = newGame(['pirate', 'scrapper']);
+    const pirate = engine.getPlayer(0)!;
+    const target = engine.getPlayer(1)!;
+    pirate.currentPower.weapons = 6;
+    target.location = pirate.location;
+
+    expect(engine.activateSystem(pirate, 'weapons', 0, target.id)).toBe(true);
+    expect(engine.activateSystem(pirate, 'weapons', 0, target.id)).toBe(true);
+    expect(engine.activateSystem(pirate, 'weapons', 0, target.id)).toBe(true);
+    expect(pirate.currentPower.weapons).toBe(0);
+    expect(target.hazardsInDeck).toBe(3);
+    expect(pirate.fame).toBe(6); // +2 per hazard given
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Buying: payment methods, destinations, remote shopping, triggers
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 buying', () => {
+  function stockStation1(engine: GameEngine, title: string): void {
+    const inst = createCardInstance(findCard(title));
+    const state = engine.getState();
+    state.marketStacks[1][0].cards.push(inst);
+    state.marketStacks[1][0].revealed = true;
+  }
+
+  it('Pirate can spend hazards from hand as credits (returned to the hazard deck)', () => {
+    const engine = newGame(['pirate', 'scrapper']);
+    const pirate = engine.getPlayer(0)!;
+    pirate.location = 1;
+    pirate.credits = 1;
+
+    // Give the pirate 2 hazards in hand
+    const state = engine.getState();
+    const hz1 = state.hazardDeck.pop()!;
+    const hz2 = state.hazardDeck.pop()!;
+    pirate.hand.push(hz1, hz2);
+    pirate.hazardsInDeck = 2;
+    const deckBefore = state.hazardDeck.length;
+
+    stockStation1(engine, 'Weapons Core'); // cost 3: 2 hazards + 1 credit
+    const stackIdx = 0;
+    const cardIdx = state.marketStacks[1][stackIdx].cards.length - 1;
+    expect(engine.canBuyCard(pirate, 1, stackIdx, cardIdx)).toBe(true);
+    expect(engine.buyCard(pirate, 1, stackIdx, cardIdx)).toBe(true);
+
+    expect(pirate.credits).toBe(0);
+    expect(pirate.hand.filter(c => c.type === 'hazard')).toHaveLength(0);
+    expect(state.hazardDeck.length).toBe(deckBefore + 2); // hazards returned
+  });
+
+  it('Intimidation: Weapons ⚡ spendable as credits this turn', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    player.location = 1;
+    player.credits = 1;
+    player.currentPower.weapons = 3;
+    player.weaponsAsCreditsThisTurn = true;
+
+    stockStation1(engine, 'Weapons Core'); // cost 3 → 1 credit + 2⚡ weapons
+    const state = engine.getState();
+    const cardIdx = state.marketStacks[1][0].cards.length - 1;
+    expect(engine.buyCard(player, 1, 0, cardIdx)).toBe(true);
+    expect(player.credits).toBe(0);
+    expect(player.currentPower.weapons).toBe(1);
+  });
+
+  it('Refit Contract: bought cards go to hand', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Refit Contract', 'logistics');
+    player.location = 1;
+    player.credits = 5;
+
+    stockStation1(engine, 'Weapons Core');
+    const state = engine.getState();
+    const cardIdx = state.marketStacks[1][0].cards.length - 1;
+    const handBefore = player.hand.length;
+    expect(engine.buyCard(player, 1, 0, cardIdx)).toBe(true);
+    expect(player.hand.length).toBe(handBefore + 1);
+    expect(player.hand.some(c => c.title === 'Weapons Core')).toBe(true);
+  });
+
+  it('Express Lane: buy offers a destination choice; deck puts it on top', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Express Lane', 'logistics');
+    player.location = 1;
+    player.credits = 5;
+
+    stockStation1(engine, 'Weapons Core');
+    const state = engine.getState();
+    const cardIdx = state.marketStacks[1][0].cards.length - 1;
+    expect(engine.buyCard(player, 1, 0, cardIdx)).toBe(true);
+    expect(state.pendingAction?.type).toBe('buyDestination');
+
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: 'deck' });
+    expect(player.deck[player.deck.length - 1].title).toBe('Weapons Core');
+  });
+
+  it('Market Insider: buy from any station remotely', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Market Insider', 'logistics');
+    player.location = 2; // not a station
+    player.credits = 5;
+
+    stockStation1(engine, 'Weapons Core');
+    const state = engine.getState();
+    const cardIdx = state.marketStacks[1][0].cards.length - 1;
+    expect(engine.canBuyCard(player, 1, 0, cardIdx)).toBe(true);
+    expect(engine.dispatch({ type: 'BUY_CARD', station: 1, stackIndex: 0, cardIndex: cardIdx })).toBe(true);
+  });
+
+  it('Trade Nexus install: +1⚡ when you buy a card', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Trade Nexus', 'logistics');
+    player.location = 1;
+    player.credits = 5;
+
+    stockStation1(engine, 'Weapons Core');
+    const state = engine.getState();
+    const cardIdx = state.marketStacks[1][0].cards.length - 1;
+    const powerBefore = getTotalPower(player.currentPower);
+    expect(engine.buyCard(player, 1, 0, cardIdx)).toBe(true);
+    expect(getTotalPower(player.currentPower)).toBe(powerBefore + 1);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Market rule: one browse per turn, in person, stays open
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 market browsing', () => {
+  it('allows only ONE stack browse per turn and requires presence', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+
+    // Not at station 3 → can't browse there
+    player.location = 1;
+    expect(engine.canRevealMarketStack(player, 3, 0)).toBe(false);
+
+    player.location = 3;
+    expect(engine.canRevealMarketStack(player, 3, 0)).toBe(true);
+    expect(engine.revealMarketStack(3, 0)).toBe(true);
+
+    // Second browse the same turn is refused — even a different stack
+    expect(engine.canRevealMarketStack(player, 3, 1)).toBe(false);
+    expect(engine.revealMarketStack(3, 1)).toBe(false);
+
+    // The browsed stack stays open permanently (still revealed next turn)
+    expect(engine.getState().marketStacks[3][0].revealed).toBe(true);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Rule-bender installs
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 rule-bender installs', () => {
+  it('Overdrive Governor raises the power cap to 8; uninstalling clamps back', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Overdrive Governor', 'engines');
+    expect(player.maxPower.weapons).toBe(8);
+
+    player.currentPower.weapons = 8;
+    player.installations.engines = null;
+    engine['recalcMaxPower'](player);
+    expect(player.maxPower.weapons).toBe(6);
+    expect(player.currentPower.weapons).toBe(6);
+  });
+
+  it('Remote Ops: completes a revealed mission at an adjacent location', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Remote Ops', 'computers');
+    player.location = 2;
+    player.currentPower = { weapons: 6, computers: 6, engines: 6, logistics: 6 };
+    player.maxPower = { weapons: 6, computers: 6, engines: 6, logistics: 6 };
+
+    // Location 1's mission starts revealed
+    const mission = engine.getMissionAtLocation(1)!.mission;
+    const fameBefore = player.fame;
+    expect(engine.canCompleteMission(player, false, 1)).toBe(true);
+    expect(engine.completeMission(player, 1)).toBe(true);
+    expect(player.fame).toBe(fameBefore + mission.fame);
+    expect(engine.getMissionAtLocation(1)).toBeNull();
+  });
+
+  it('Pursuit Drive activated ability: jump to another player, once per turn', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    const other = engine.getPlayer(1)!;
+    installDirect(engine, player.id, 'Pursuit Drive', 'engines');
+    other.location = 4;
+
+    expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'engines', source: 'installation', targetPlayerId: other.id })).toBe(true);
+    expect(player.location).toBe(4);
+
+    // Once per turn
+    other.location = 6;
+    expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'engines', source: 'installation', targetPlayerId: other.id })).toBe(false);
+  });
+
+  it('Scrap Furnace activated ability: discard → +1⚡, unlimited per turn', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Scrap Furnace', 'logistics');
+    player.currentPower = { weapons: 0, computers: 0, engines: 0, logistics: 0 };
+
+    const c1 = player.hand[0];
+    expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'logistics', source: 'installation', discardCardInstanceId: c1.instanceId })).toBe(true);
+    const c2 = player.hand[0];
+    expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'logistics', source: 'installation', discardCardInstanceId: c2.instanceId })).toBe(true);
+    expect(getTotalPower(player.currentPower)).toBe(2);
+  });
+
+  it('Intimidation activated ability: convert up to 2 Weapons ⚡ → credits, once per turn', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Intimidation', 'weapons');
+    player.currentPower.weapons = 3;
+    player.credits = 0;
+
+    expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'weapons', source: 'installation', convertAmount: 2 })).toBe(true);
+    expect(player.credits).toBe(2);
+    expect(player.currentPower.weapons).toBe(1);
+    expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'weapons', source: 'installation', convertAmount: 1 })).toBe(false);
+  });
+
+  it('Detonator Relay install: giving a hazard arms a one-shot mission discount', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    const other = engine.getPlayer(1)!;
+    installDirect(engine, player.id, 'Detonator Relay', 'weapons');
+
+    engine['giveHazard'](player, other);
+    expect(player.nextMissionDiscount).toBe(1);
+  });
+
+  it('Auto-Dock install: +1 credit when moving onto a station', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    installDirect(engine, player.id, 'Auto-Dock', 'logistics');
+    player.location = 2;
+    player.movesRemaining = 1;
+    const creditsBefore = player.credits;
+
+    expect(engine.dispatch({ type: 'MOVE', direction: 1 })).toBe(true); // 2 → 3 (station)
+    expect(player.credits).toBe(creditsBefore + 1);
+  });
+
+  it('Discount Countermeasures install blocks an incoming hazard (discard → draw + ⚡)', () => {
+    const engine = newGame();
+    const attacker = engine.getPlayer(0)!;
+    const defender = engine.getPlayer(1)!;
+    installDirect(engine, defender.id, 'Discount Countermeasures', 'logistics');
+    defender.currentPower = { weapons: 0, computers: 0, engines: 0, logistics: 0 };
+
+    const handBefore = defender.hand.length;
+    const given = engine['giveHazard'](attacker, defender);
+    expect(given).toBe(false); // blocked
+    expect(defender.hazardsInDeck).toBe(0);
+    expect(defender.hand.length).toBe(handBefore); // -1 discard, +1 draw
+    expect(getTotalPower(defender.currentPower)).toBe(1);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// New play effects
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 play effects', () => {
+  function playFromHand(engine: GameEngine, title: string): void {
+    const player = engine.getCurrentPlayer();
+    const inst = createCardInstance(findCard(title));
+    player.hand.push(inst);
+    expect(engine.dispatch({ type: 'PLAY_CARD', cardInstanceId: inst.instanceId })).toBe(true);
+  }
+
+  it('Chain Reaction: hazards to up to 2 different opponents, +2⚡ each', () => {
+    const engine = new GameEngine([
+      { name: 'P1', captain: cap('navigator') },
+      { name: 'P2', captain: cap('scrapper') },
+      { name: 'P3', captain: cap('tycoon') },
+    ]);
+    const player = engine.getCurrentPlayer();
+    player.currentPower = { weapons: 0, computers: 0, engines: 0, logistics: 0 };
+
+    playFromHand(engine, 'Chain Reaction');
+    expect(engine.getState().pendingAction?.type).toBe('giveHazardUpTo');
+
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: 1 });
+    expect(engine.getState().pendingAction?.type).toBe('giveHazardUpTo');
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: 2 });
+
+    expect(engine.getPlayer(1)!.hazardsInDeck).toBe(1);
+    expect(engine.getPlayer(2)!.hazardsInDeck).toBe(1);
+    expect(getTotalPower(player.currentPower)).toBe(4);
+  });
+
+  it('Echo Engine: plays a COPY of the top of any discard (card stays put)', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    const other = engine.getPlayer(1)!;
+
+    // Put a Supply Check on top of the opponent's discard
+    const supply = createCardInstance(STARTING_CARDS.find(c => c.id === 'supply-check')!);
+    other.discard.push(supply);
+
+    const creditsBefore = player.credits;
+    playFromHand(engine, 'Echo Engine');
+    expect(engine.getState().pendingAction?.type).toBe('chooseDiscardPile');
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: other.id });
+
+    expect(player.credits).toBe(creditsBefore + 1); // Supply Check effect copied
+    expect(other.discard[other.discard.length - 1].instanceId).toBe(supply.instanceId); // stays
+  });
+
+  it('Scorch Protocol: +1 Fame only if a hazard was cleared this turn', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+
+    const fameBefore = player.fame;
+    playFromHand(engine, 'Scorch Protocol');
+    // No hazard cleared → no fame (powerChoice went unallocated, fine for this test)
+    expect(player.fame).toBe(fameBefore);
+
+    player.hazardsClearedThisTurn = 1;
+    playFromHand(engine, 'Scorch Protocol');
+    expect(player.fame).toBe(fameBefore + 1);
+  });
+
+  it('Remote Uplink: reallocates up to 3⚡ among systems', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    player.currentPower = { weapons: 3, computers: 0, engines: 0, logistics: 0 };
+
+    playFromHand(engine, 'Remote Uplink');
+    expect(engine.getState().pendingAction?.type).toBe('reallocatePower');
+    engine.dispatch({
+      type: 'RESOLVE_PENDING',
+      choice: [{ from: 'weapons', to: 'engines', amount: 3 }],
+    });
+    expect(player.currentPower.weapons).toBe(0);
+    expect(player.currentPower.engines).toBe(3);
+  });
+
+  it('Siphon Array: steals 1⚡ from a chosen system of a player at your location', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    const other = engine.getPlayer(1)!;
+    other.location = player.location;
+    other.currentPower = { weapons: 0, computers: 2, engines: 0, logistics: 0 };
+    player.currentPower = { weapons: 0, computers: 0, engines: 0, logistics: 0 };
+
+    playFromHand(engine, 'Siphon Array');
+    expect(engine.getState().pendingAction?.type).toBe('choosePowerLoss');
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: 'computers' });
+
+    expect(other.currentPower.computers).toBe(1);
+    expect(player.currentPower.computers).toBe(1);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Captain abilities
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('v4 captain abilities', () => {
+  it('Technologist: once/turn reallocate up to 2⚡', () => {
+    const engine = newGame(['technologist', 'scrapper']);
+    const player = engine.getCurrentPlayer();
+    player.currentPower = { weapons: 0, computers: 2, engines: 0, logistics: 2 };
+
+    expect(engine.dispatch({
+      type: 'USE_CAPTAIN_ABILITY',
+      reallocations: [{ from: 'computers', to: 'weapons', amount: 2 }],
+    })).toBe(true);
+    expect(player.currentPower.weapons).toBe(2);
+    expect(player.currentPower.computers).toBe(0);
+
+    // Once per turn
+    expect(engine.dispatch({
+      type: 'USE_CAPTAIN_ABILITY',
+      reallocations: [{ from: 'logistics', to: 'weapons', amount: 1 }],
+    })).toBe(false);
+  });
+
+  it('Daredevil: clearing a hazard grants +1⚡ and +1 credit', () => {
+    const engine = newGame(['daredevil', 'scrapper']);
+    const player = engine.getCurrentPlayer();
+
+    // Give them a clearable hazard: Corrupted Nav Chip (2⚡ computers)
+    const state = engine.getState();
+    const navChip = state.hazardDeck.find(h => h.id === 'corrupted-nav-chip')!;
+    state.hazardDeck.splice(state.hazardDeck.indexOf(navChip), 1);
+    player.hand.push(navChip);
+    player.hazardsInDeck = 1;
+    player.currentPower = { weapons: 0, computers: 2, engines: 0, logistics: 0 };
+    player.credits = 0;
+
+    expect(engine.clearHazard(player, navChip.instanceId)).toBe(true);
+    expect(player.credits).toBe(1);
+    expect(getTotalPower(player.currentPower)).toBe(1); // 2 spent, +1 from Daredevil
+  });
+
+  it('Engineer: installing a card grants +2⚡', () => {
+    const engine = newGame(['engineer', 'scrapper']);
+    const player = engine.getCurrentPlayer();
+    player.credits = 5;
+
+    const inst = createCardInstance(findCard('Engine Boosters'));
+    player.hand.push(inst);
+    const powerBefore = getTotalPower(player.currentPower);
+    expect(engine.installCard(player, inst.instanceId, 'engines')).toBe(true);
+    expect(getTotalPower(player.currentPower)).toBe(powerBefore + 2);
+  });
+
+  it('Wanderer: revealing missions grants +2⚡ +1 card, max twice per turn', () => {
+    const engine = newGame(['wanderer', 'scrapper']);
+    const player = engine.getCurrentPlayer();
+    player.currentPower = { weapons: 0, computers: 0, engines: 0, logistics: 0 };
+    player.movesRemaining = 5;
+
+    const handBefore = player.hand.length;
+    engine.dispatch({ type: 'MOVE', direction: 1 }); // reveal L2
+    engine.dispatch({ type: 'MOVE', direction: 1 }); // reveal L3
+    engine.dispatch({ type: 'MOVE', direction: 1 }); // reveal L4 — capped, no bonus
+
+    expect(player.captainRevealTriggersThisTurn).toBe(2);
+    expect(getTotalPower(player.currentPower)).toBe(4);
+    expect(player.hand.length).toBe(handBefore + 2);
+  });
+
+  it('Ranger: off-station turn start grants +1 credit and a +1⚡ choice', () => {
+    const engine = newGame(['ranger', 'scrapper']);
+
+    // End Ranger's turn, park them off-station, let the turn come back around
+    engine.dispatch({ type: 'END_TURN' });
+    if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+    const ranger = engine.getPlayer(0)!;
+    ranger.location = 2;
+    engine.dispatch({ type: 'END_TURN' });
+
+    // Turn start: pending power allocation from the Ranger ability
+    const pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('powerAllocation');
+    expect(ranger.credits).toBeGreaterThanOrEqual(1);
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: { weapons: 1, computers: 0, engines: 0, logistics: 0 } });
+  });
+});

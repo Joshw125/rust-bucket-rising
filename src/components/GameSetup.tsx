@@ -6,7 +6,8 @@
 import { useState, useMemo } from 'react';
 import { clsx } from 'clsx';
 import { CAPTAINS } from '@shared/data';
-import type { Captain, AIStrategy } from '@shared/types';
+import { SYSTEM_CONFIG } from '@shared/data/constants';
+import type { Captain, AIStrategy, SystemType } from '@shared/types';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -28,11 +29,11 @@ const AI_STRATEGIES: { value: AIStrategy; label: string; description: string }[]
   { value: 'rush', label: 'Rush', description: 'Races for victory' },
 ];
 
-// Captains eligible for random selection (exclude Ghost)
-const SELECTABLE_CAPTAINS = CAPTAINS.filter(c => c.id !== 'ghost');
-
 export interface GameSetupProps {
-  onStartGame: (players: Array<{ name: string; captain: Captain; isAI?: boolean; aiStrategy?: AIStrategy }>) => void;
+  onStartGame: (
+    players: Array<{ name: string; captain: Captain; isAI?: boolean; aiStrategy?: AIStrategy }>,
+    options: { fameMarket: boolean },
+  ) => void;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -50,7 +51,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 // Assign 2 unique random captain choices per player, no overlaps
 function assignCaptainChoices(numPlayers: number): Captain[][] {
-  const shuffled = shuffle(SELECTABLE_CAPTAINS);
+  const shuffled = shuffle(CAPTAINS);
   const choices: Captain[][] = [];
   for (let i = 0; i < numPlayers; i++) {
     choices.push(shuffled.slice(i * 2, i * 2 + 2));
@@ -68,28 +69,88 @@ interface CaptainCardProps {
   onSelect: () => void;
 }
 
+// Starting power array chips: "W2 C0 E2 L1" colored per system
+function StartingArrayChips({ captain, size = 'sm' }: { captain: Captain; size?: 'sm' | 'md' }) {
+  const systems: Array<{ key: SystemType; letter: string }> = [
+    { key: 'weapons', letter: 'W' },
+    { key: 'computers', letter: 'C' },
+    { key: 'engines', letter: 'E' },
+    { key: 'logistics', letter: 'L' },
+  ];
+  return (
+    <div className="flex gap-1">
+      {systems.map(({ key, letter }) => (
+        <span
+          key={key}
+          className={clsx(
+            'rounded font-bold text-white',
+            size === 'sm' ? 'px-1 py-0.5 text-[10px]' : 'px-1.5 py-0.5 text-xs',
+          )}
+          style={{ backgroundColor: `${SYSTEM_CONFIG[key].color}cc` }}
+        >
+          {letter}{captain.startingArray[key]}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function CaptainCard({ captain, isSelected, onSelect }: CaptainCardProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   return (
     <button
       className={clsx(
-        'relative rounded-xl overflow-hidden transition-all duration-200 group',
+        'relative rounded-xl overflow-hidden transition-all duration-200 group text-left',
         isSelected
           ? 'ring-3 ring-amber-400 shadow-lg shadow-amber-500/30 scale-105'
           : 'ring-2 ring-slate-600 hover:ring-amber-500/50 hover:scale-[1.02]',
       )}
       onClick={onSelect}
     >
-      {/* Captain card image */}
-      <img
-        src={`/cards/captain/${captain.image}`}
-        alt={captain.name}
-        className="w-full h-auto block"
-        draggable={false}
-      />
+      {!imgFailed ? (
+        <>
+          {/* Captain card image */}
+          <img
+            src={`/cards/captain/${captain.image}`}
+            alt={captain.name}
+            className="w-full h-auto block"
+            draggable={false}
+            onError={() => setImgFailed(true)}
+          />
+
+          {/* Caption overlay: starting array + effect (players need the numbers) */}
+          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950/95 via-slate-950/80 to-transparent px-2 pt-6 pb-2 pointer-events-none">
+            <div className="mb-1">
+              <StartingArrayChips captain={captain} />
+            </div>
+            <p className="text-slate-200 text-[10px] leading-tight">{captain.effect}</p>
+          </div>
+        </>
+      ) : (
+        /* Fallback text card for captains without art yet */
+        <div className="w-full aspect-[3/4] bg-slate-950 border border-amber-900/40 p-3 flex flex-col">
+          <div className="text-amber-400 font-bold text-base mb-2">{captain.name}</div>
+          <div className="mb-2">
+            <StartingArrayChips captain={captain} size="md" />
+          </div>
+          <p className="text-slate-200 text-xs leading-snug flex-1">{captain.effect}</p>
+          {captain.flavor && (
+            <p className="text-slate-500 text-[10px] italic mt-2">{captain.flavor}</p>
+          )}
+        </div>
+      )}
+
+      {/* Pirate note badge */}
+      {captain.id === 'pirate' && (
+        <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-red-900/90 border border-red-500/50 text-red-200 text-[10px] font-semibold shadow-lg">
+          Best with 3+ players
+        </div>
+      )}
 
       {/* Selected overlay */}
       {isSelected && (
-        <div className="absolute inset-0 bg-amber-400/10 flex items-start justify-end p-2">
+        <div className="absolute inset-0 bg-amber-400/10 flex items-start justify-end p-2 pointer-events-none">
           <div className="bg-amber-500 text-slate-900 rounded-full w-6 h-6 flex items-center justify-center font-bold text-sm shadow-lg">
             ✓
           </div>
@@ -98,7 +159,7 @@ function CaptainCard({ captain, isSelected, onSelect }: CaptainCardProps) {
 
       {/* Hover glow */}
       {!isSelected && (
-        <div className="absolute inset-0 bg-amber-400/0 group-hover:bg-amber-400/5 transition-colors" />
+        <div className="absolute inset-0 bg-amber-400/0 group-hover:bg-amber-400/5 transition-colors pointer-events-none" />
       )}
     </button>
   );
@@ -240,6 +301,9 @@ export function GameSetup({ onStartGame }: GameSetupProps) {
     { name: 'AI 2', captain: null, isAI: true, aiStrategy: 'balanced', captainChoices: initialChoices[1] },
   ]);
 
+  // v4 Fame cards variant (default OFF — base game plays without them)
+  const [fameMarket, setFameMarket] = useState(false);
+
   const canAddPlayer = players.length < 4;
   const canRemovePlayer = players.length > 2;
   const canStart = players.every(p => p.name.trim() && p.captain);
@@ -275,7 +339,8 @@ export function GameSetup({ onStartGame }: GameSetupProps) {
           captain: p.captain!,
           isAI: p.isAI,
           aiStrategy: p.aiStrategy,
-        }))
+        })),
+        { fameMarket },
       );
     }
   };
@@ -324,6 +389,33 @@ export function GameSetup({ onStartGame }: GameSetupProps) {
               + Add Player ({players.length}/4)
             </button>
           )}
+
+          {/* Fame cards variant toggle */}
+          <div className="flex items-center justify-between gap-3 mb-5 px-4 py-3 bg-slate-900/50 rounded-xl border border-slate-700/50">
+            <div>
+              <div className="text-sm font-semibold text-slate-200">
+                Fame cards <span className="text-slate-500 font-normal">(variant)</span>
+              </div>
+              <div className="text-xs text-slate-500">
+                Buyable Fame at stations — the base game plays without them.
+              </div>
+            </div>
+            <button
+              className={clsx(
+                'flex-none w-12 h-6 rounded-full transition-colors relative',
+                fameMarket ? 'bg-amber-500' : 'bg-slate-700',
+              )}
+              onClick={() => setFameMarket(v => !v)}
+              aria-pressed={fameMarket}
+            >
+              <span
+                className={clsx(
+                  'absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all',
+                  fameMarket ? 'left-6' : 'left-0.5',
+                )}
+              />
+            </button>
+          </div>
 
           {/* Start button */}
           <button

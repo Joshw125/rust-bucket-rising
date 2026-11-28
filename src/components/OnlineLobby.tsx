@@ -31,6 +31,8 @@ function CaptainCardChoice({
   isSelected: boolean;
   onSelect: () => void;
 }) {
+  const [imgError, setImgError] = useState(false);
+  const arrayStr = `W${captain.startingArray.weapons} C${captain.startingArray.computers} E${captain.startingArray.engines} L${captain.startingArray.logistics}`;
   return (
     <button
       className={clsx(
@@ -41,12 +43,23 @@ function CaptainCardChoice({
       )}
       onClick={onSelect}
     >
-      <img
-        src={`/cards/captain/${captain.image}`}
-        alt={captain.name}
-        className="w-full h-auto block"
-        draggable={false}
-      />
+      {!imgError ? (
+        <img
+          src={`/cards/captain/${captain.image}`}
+          alt={captain.name}
+          className="w-full h-auto block"
+          draggable={false}
+          onError={() => setImgError(true)}
+        />
+      ) : (
+        /* Text fallback for captains without card art yet */
+        <div className="w-full aspect-[5/7] bg-gradient-to-b from-slate-800 to-slate-950 flex flex-col items-center justify-center gap-2 p-3 text-center">
+          <div className="text-amber-400 font-bold text-sm">{captain.name}</div>
+          <div className="text-[10px] font-mono text-slate-300 bg-slate-900/80 rounded px-2 py-0.5">{arrayStr}</div>
+          <div className="text-[10px] text-slate-400 leading-snug">{captain.effect}</div>
+          {captain.flavor && <div className="text-[9px] text-slate-600 italic">{captain.flavor}</div>}
+        </div>
+      )}
       {isSelected && (
         <div className="absolute inset-0 bg-amber-400/10 flex items-start justify-end p-2">
           <div className="bg-amber-500 text-slate-900 rounded-full w-6 h-6 flex items-center justify-center font-bold text-sm shadow-lg">
@@ -457,6 +470,7 @@ export function OnlineLobby({ onBack, onGameStart }: OnlineLobbyProps) {
                         src={`/cards/captain/${captain.image}`}
                         alt={captain.name}
                         className="w-12 h-16 rounded object-cover border border-slate-600"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                       />
                     )}
                     <div>

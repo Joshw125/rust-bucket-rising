@@ -224,10 +224,11 @@ const roomEngines = new Map<string, GameEngine>();
 // Utility Functions
 // ─────────────────────────────────────────────────────────────────────────────
 
-// All selectable captain IDs (excluding Ghost)
+// All selectable captain IDs (v4 roster)
 const SELECTABLE_CAPTAIN_IDS = [
-  'scrapper', 'veteran', 'tycoon', 'mercenary',
-  'navigator', 'broker', 'engineer', 'infiltrator',
+  'strategist', 'veteran', 'navigator', 'scrapper',
+  'tycoon', 'broker', 'engineer', 'pirate',
+  'daredevil', 'wanderer', 'technologist', 'ranger',
 ];
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -909,9 +910,10 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       status: 'ok',
-      version: 4,
+      version: 5,
+      ruleset: 'v4',
       architecture: 'server-authoritative',
-      features: ['captainSelection', 'stateSync', 'rejoin', 'analytics', 'serverEngine'],
+      features: ['captainSelection', 'stateSync', 'rejoin', 'analytics', 'serverEngine', 'v4Ruleset'],
       activeEngines: roomEngines.size,
       rooms: rooms.size,
       clients: clients.size,

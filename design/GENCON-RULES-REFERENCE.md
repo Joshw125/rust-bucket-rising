@@ -18,7 +18,7 @@ highest Fame wins. (Ties: most hazards held, then most missions, then most credi
 ## Systems (spend power once per ability per turn)
 | System | Ability | Ability |
 |---|---|---|
-| **Weapons** | **2⚡**: give a hazard to a player at your location | **4⚡**: give a hazard to anyone |
+| **Weapons** | **2⚡**: give a hazard to a player at your location | **3⚡**: give a hazard from your hand to any player |
 | **Computers** | 1⚡: draw 1 card | 3⚡: draw 3, keep 1 |
 | **Engines** | 1⚡: move 1 space — no once-per-turn limit | — |
 | **Logistics** | 1⚡: gain 1 credit | 3⚡: trash a card |

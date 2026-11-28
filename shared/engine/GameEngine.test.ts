@@ -16,7 +16,7 @@ import {
 } from './GameEngine.js';
 import { CAPTAINS, getCaptainById } from '../data/captains.js';
 import { STARTING_CARDS, TIER_1_CARDS, HAZARD_CARDS, ALL_ACTION_CARDS } from '../data/cards.js';
-import { HAND_SIZE, VICTORY_THRESHOLD, MAX_POWER, STARTING_POWER } from '../data/constants.js';
+import { HAND_SIZE, VICTORY_THRESHOLD, MAX_POWER } from '../data/constants.js';
 import type { PowerState, Captain, ActionCard } from '../types/index.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -164,33 +164,27 @@ describe('Player Creation', () => {
       expect(player.deck).toHaveLength(totalCards);
     });
 
-    it('should apply captain starting bonuses', () => {
+    it('should use the captain starting array (v4)', () => {
       const scrapper = getCaptainById('scrapper')!;
       const player = createPlayer(0, 'Test', scrapper);
 
-      // Scrapper starts with +2 logistics
-      expect(player.startingPower.logistics).toBe(STARTING_POWER + 2);
+      // Scrapper: W1 C1 E0 L3
+      expect(player.startingPower).toEqual({ weapons: 1, computers: 1, engines: 0, logistics: 3 });
+      expect(player.currentPower).toEqual(player.startingPower);
     });
 
-    it('should apply Ghost captain (no start penalty)', () => {
-      const ghost = getCaptainById('ghost')!;
-      const player = createPlayer(0, 'Test', ghost);
-
-      // Ghost has no start penalty — just base starting power
-      expect(player.startingPower.weapons).toBe(STARTING_POWER);
-      expect(player.startingPower.computers).toBe(STARTING_POWER);
-      expect(player.startingPower.engines).toBe(STARTING_POWER);
-      expect(player.startingPower.logistics).toBe(STARTING_POWER);
+    it('every captain starting array sums to 5 (except intentional outliers)', () => {
+      for (const captain of CAPTAINS) {
+        const total = getTotalPower(captain.startingArray);
+        expect(total, `${captain.name} array should sum to 5`).toBe(5);
+      }
     });
 
-    it('should apply Engineer bonus to computers and logistics', () => {
-      const engineer = getCaptainById('engineer')!;
-      const player = createPlayer(0, 'Test', engineer);
+    it('should apply the Pirate array (the one deliberate shape-breaker)', () => {
+      const pirate = getCaptainById('pirate')!;
+      const player = createPlayer(0, 'Test', pirate);
 
-      expect(player.startingPower.weapons).toBe(STARTING_POWER);
-      expect(player.startingPower.computers).toBe(STARTING_POWER + 1);
-      expect(player.startingPower.engines).toBe(STARTING_POWER);
-      expect(player.startingPower.logistics).toBe(STARTING_POWER + 1);
+      expect(player.startingPower).toEqual({ weapons: 4, computers: 0, engines: 1, logistics: 0 });
     });
   });
 });
@@ -329,28 +323,38 @@ describe('Turn Management', () => {
       expect(updatedPlayer.played).toHaveLength(0);
     });
 
-    it('should apply Tycoon credit bonus at turn start', () => {
+    it('Tycoon banks up to 3 credits across turns (v4)', () => {
       const engine = new GameEngine([
         { name: 'Player 1', captain: getCaptainById('tycoon')! },
         { name: 'Player 2', captain: getDefaultCaptain() },
       ]);
 
-      // Tycoon should have gained 1 credit at turn start
-      const player = engine.getCurrentPlayer();
-      expect(player.credits).toBe(1);
+      // Give the Tycoon 5 credits, end the round, and check the bank cap
+      const tycoon = engine.getPlayer(0)!;
+      tycoon.credits = 5;
+      engine.dispatch({ type: 'END_TURN' });
+      // Resolve any pending (player 2's hazard reveal etc.)
+      if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+      engine.dispatch({ type: 'END_TURN' });
+      if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+
+      expect(engine.getPlayer(0)!.credits).toBe(3); // banked max 3, not 5, not 0
     });
 
-    it('should apply Veteran power bonus at turn start', () => {
+    it('non-Tycoon credits reset to 0 at turn start', () => {
       const engine = new GameEngine([
-        { name: 'Player 1', captain: getCaptainById('veteran')! },
-        { name: 'Player 2', captain: getDefaultCaptain() },
+        { name: 'Player 1', captain: getDefaultCaptain() },
+        { name: 'Player 2', captain: getCaptainById('navigator')! },
       ]);
 
-      const player = engine.getCurrentPlayer();
-      // Veteran should have +1 power in their highest system
-      const totalPower = getTotalPower(player.currentPower);
-      const expectedBase = 4 * STARTING_POWER; // 4 systems at starting power
-      expect(totalPower).toBe(expectedBase + 1);
+      const p1 = engine.getPlayer(0)!;
+      p1.credits = 4;
+      engine.dispatch({ type: 'END_TURN' });
+      if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+      engine.dispatch({ type: 'END_TURN' });
+      if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+
+      expect(engine.getPlayer(0)!.credits).toBe(0);
     });
   });
 });
@@ -692,10 +696,12 @@ describe('Market', () => {
       player.credits = 10;
       player.buyDiscount = 2;
 
-      // Tier 1 cards cost 3, so with -2 discount = 1 credit
+      // Compute from the actual card's cost (T1 costs vary in v4: 3 or 2)
+      const card = engine.getState().marketStacks[1][0].cards[0] as ActionCard & { instanceId: string };
+      const expected = 10 - Math.max(0, card.cost - 2);
       engine.dispatch({ type: 'BUY_CARD', stackIndex: 0, cardIndex: 0 });
 
-      expect(player.credits).toBe(9); // 10 - 1 (3 - 2 discount)
+      expect(player.credits).toBe(expected);
     });
   });
 });
@@ -796,19 +802,44 @@ describe('Hazards', () => {
       expect(player2.discard.some(c => c.type === 'hazard')).toBe(true);
     });
 
-    it('should trigger Mercenary credit bonus', () => {
+    it('should trigger Veteran +1⚡ on giving a hazard (v4)', () => {
       const engine = new GameEngine([
-        { name: 'Merc', captain: getCaptainById('mercenary')! },
+        { name: 'Vet', captain: getCaptainById('veteran')! },
         { name: 'Target', captain: getDefaultCaptain() },
       ]);
 
-      const merc = engine.getPlayer(0)!;
+      const vet = engine.getPlayer(0)!;
       const target = engine.getPlayer(1)!;
 
-      const initialCredits = merc.credits;
-      engine['giveHazard'](merc, target);
+      const powerBefore = getTotalPower(vet.currentPower);
+      engine['giveHazard'](vet, target);
 
-      expect(merc.credits).toBe(initialCredits + 1);
+      expect(getTotalPower(vet.currentPower)).toBe(powerBefore + 1);
+    });
+
+    it('should grant Pirate +2 Fame on giving a hazard (v4)', () => {
+      const engine = new GameEngine([
+        { name: 'Arr', captain: getCaptainById('pirate')! },
+        { name: 'Target', captain: getDefaultCaptain() },
+      ]);
+
+      const pirate = engine.getPlayer(0)!;
+      const target = engine.getPlayer(1)!;
+
+      engine['giveHazard'](pirate, target);
+      expect(pirate.fame).toBe(2);
+    });
+
+    it('Pirate cannot complete missions (v4)', () => {
+      const engine = new GameEngine([
+        { name: 'Arr', captain: getCaptainById('pirate')! },
+        { name: 'Target', captain: getDefaultCaptain() },
+      ]);
+
+      const pirate = engine.getPlayer(0)!;
+      // Flood power so only the captain rule can block
+      pirate.currentPower = { weapons: 6, computers: 6, engines: 6, logistics: 6 };
+      expect(engine.canCompleteMission(pirate)).toBe(false);
     });
   });
 
@@ -1023,7 +1054,14 @@ describe('Fame on Purchase', () => {
   });
 
   it('BUY_FAME_CARD grants Fame, costs credits, decrements supply, and adds no card to the deck', () => {
-    const engine = createTestGame();
+    // v4: the fame market is behind a setup toggle (default off)
+    const engine = new GameEngine(
+      [
+        { name: 'Player 1', captain: getDefaultCaptain() },
+        { name: 'Player 2', captain: getCaptainById('navigator')! },
+      ],
+      { fameMarket: true },
+    );
     const player = engine.getCurrentPlayer();
     player.location = 1;
     player.credits = 10;
@@ -1100,8 +1138,8 @@ describe('End-Game Penalties', () => {
     player0.fame = VICTORY_THRESHOLD + 5;
     player1.fame = 10;
 
-    // Add a fake completed mission with endGamePenalty
-    player1.completedMissions.push({
+    // v4: the penalty applies only while the gear is STILL INSTALLED
+    player1.gearInstallations.computers = {
       id: 'test-penalty-mission',
       instanceId: 'test-penalty-1',
       zone: 'mid',
@@ -1112,7 +1150,7 @@ describe('End-Game Penalties', () => {
       rewardType: 'gear',
       reward: 'Test',
       rewardData: { endGamePenalty: { fame: -1 } },
-    } as any);
+    } as any;
 
     // Trigger end game
     engine.dispatch({ type: 'END_TURN' }); // Player 0 ends turn, triggers end game
@@ -1178,8 +1216,7 @@ describe('Power persistence across turns', () => {
 
   it('should NOT reset accumulated power at turn start (player has no installs/turn-start income)', () => {
     const engine = createTestGame(2);
-    const player0 = engine.getPlayer(0)!; // Scrapper: no installs, no turn-start power ability
-    expect(player0.captain.ability.turnStart).toBeUndefined();
+    const player0 = engine.getPlayer(0)!; // Strategist: no installs, no turn-start power ability
 
     // Simulate power accumulated this turn (e.g. from played cards) that the old
     // reset would have wiped.
@@ -1761,3 +1798,4 @@ describe('Interaction Cards', () => {
     });
   });
 });
+

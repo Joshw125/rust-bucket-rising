@@ -279,6 +279,10 @@ function formatAction(action: GameAction): string {
       return `Reveal market stack ${action.stackIndex} (loc ${action.station})`;
     case 'RESTART_TURN':
       return `↶ Restart turn`;
+    case 'USE_INSTALL_ABILITY':
+      return `Use ${action.source} ability (${action.system})`;
+    case 'USE_CAPTAIN_ABILITY':
+      return `Captain: reallocate power`;
   }
 }
 

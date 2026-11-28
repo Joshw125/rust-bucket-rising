@@ -35,6 +35,27 @@ export interface SystemAbility {
   description: string;
   requiresTarget?: boolean;
   targetType?: 'playerAtLocation' | 'anyPlayer' | 'card';
+  /** Description shown when an ability upgrade (tuning chip / trophy) doubles this ability's output. */
+  upgradedDescription?: string;
+}
+
+/** Reallocation step: move `amount` power from one system to another. */
+export interface PowerReallocation {
+  from: SystemType;
+  to: SystemType;
+  amount: number;
+}
+
+/**
+ * An activated ability granted by an installed card or gear (v4).
+ * Used via the USE_INSTALL_ABILITY action; usesPerTurn undefined = unlimited.
+ */
+export interface InstallActivatedAbility {
+  kind: 'reallocate' | 'moveToPlayerLocation' | 'weaponsToCredits' | 'discardForPower';
+  /** reallocate: max ⚡ moved · weaponsToCredits: max ⚡ converted · discardForPower: ⚡ per discard */
+  amount?: number;
+  usesPerTurn?: number;
+  description: string;
 }
 
 export interface SystemConfig {
@@ -135,12 +156,32 @@ export interface CardEffectData {
   conditionalMissionDiscount?: { trigger: string; amount: number };
   conditionalDraw?: { trigger: string; amount: number };
 
+  // ─── v4 play effects ───
+  /** Reallocate up to N⚡ among your systems (Remote Uplink play). */
+  reallocate?: number;
+  /** Chain Reaction: give a hazard to up to `count` different opponents, +powerPerHazard⚡ each. */
+  giveHazardUpTo?: { count: number; powerPerHazard: number };
+  /** Echo Engine v4: play a COPY of the top card of ANY player's discard pile. */
+  playFromAnyDiscard?: boolean;
+  /** Salvage Rig: clear one of your hazards for free. */
+  clearOwnHazardFree?: boolean;
+  /** Intimidation: this turn, Weapons ⚡ may be spent as credits when buying. */
+  weaponsAsCreditsThisTurn?: boolean;
+  /** Scorch Protocol v4: +N Fame if you cleared a hazard this turn. */
+  fameIfClearedHazard?: number;
+  /** Interceptor Mode: if you complete a mission this turn, gain +N⚡ (choice). */
+  powerOnMissionThisTurn?: number;
+
   // Player interaction effects
   forceDiscard?: { target: 'playerAtLocation' | 'anyPlayer'; amount: number };
   revealHand?: boolean;
   forceDiscardChoice?: { target: 'opponent'; amount: number };
   drainPower?: { target: 'playerAtLocation'; amount: number };
   pullPlayer?: { range: number };
+  /** Repulsor Blast: push a player at your location N spaces (you choose direction). */
+  pushPlayer?: { distance: number };
+  /** Siphon Array: steal N⚡ from a player at your location (you choose their system; gained to your same system). */
+  stealPower?: { target: 'playerAtLocation'; amount: number };
   forceUninstall?: { target: 'playerAtLocation'; chooser: 'target' | 'self' };
   forceUninstallOrDiscard?: { target: 'playerAtLocation'; discardAmount: number; chooser: 'self' };
 }
@@ -161,6 +202,42 @@ export interface InstallEffectData extends CardEffectData {
   powerPerHazardGiven?: number;
   mayDiscardToDraw?: number;
   maySwapHandDiscard?: boolean;
+
+  // ─── v4 install effects ───
+  /** Overdrive Governor: systems can hold 6+N⚡. */
+  maxPowerBonus?: number;
+  /** Refit Contract: cards you buy go to your hand. */
+  buysToHand?: boolean;
+  /** Express Lane: cards you buy MAY go on top of your deck (choice per buy). */
+  mayBuyToTopOfDeck?: boolean;
+  /** Market Insider: buy from any station's market regardless of location. */
+  buyFromAnyStation?: boolean;
+  /** Remote Ops: complete missions at adjacent locations as if you were there. */
+  completeAdjacentMissions?: boolean;
+  /** Survey Probes: you may look at face-down missions at adjacent locations. */
+  peekAdjacentMissions?: boolean;
+  /** Tuning chips / Merchant Escort: doubles the output of one system ability. */
+  abilityUpgrade?: { system: SystemType; abilityIndex: number };
+  /** Weapons Core: your Weapons abilities cost N less ⚡ (min 1). */
+  weaponsAbilityDiscount?: number;
+  /** Chain Reaction install: your hazard-giving cards/abilities may target any location. */
+  hazardTargetAnywhere?: boolean;
+  /** Salvage Rig install: when you clear a hazard, +N⚡ (choice). */
+  onClearHazardPower?: number;
+  /** Leech Coupling: when another player at your location completes a mission, +N⚡ (choice). */
+  onOpponentMissionHerePower?: number;
+  /** Auto-Dock: when you move onto a station, +N credits. */
+  onMoveOntoStationCredits?: number;
+  /** Detonator Relay install: after you give a hazard, your next mission costs N⚡ less. */
+  nextMissionDiscountOnGiveHazard?: number;
+  /** Activated ability used via USE_INSTALL_ABILITY (Remote Uplink, Pursuit Drive, Intimidation, Scrap Furnace). */
+  activated?: InstallActivatedAbility;
+  /** Mag-Leash install: if you gave a hazard this turn, +N moves (fires on the give). */
+  conditionalMoves?: { trigger: string; amount: number };
+  /** Efficient Routing install: pick ONE of these effects each turn start. */
+  installChoice?: CardEffectData[];
+  /** Discount Countermeasures install: when you'd receive a hazard, you may discard a card to block it, then gain the listed bonus. */
+  reactionBlockHazard?: { discardCost: number; draw?: number; powerChoice?: number };
 }
 
 export interface ReactionData {
@@ -240,6 +317,12 @@ export interface MissionRewardData extends CardEffectData {
     power?: number;
     credits?: number;
   };
+  /** System Check gear: activated ability (e.g. once/turn reallocate 1⚡). */
+  activated?: InstallActivatedAbility;
+  /** Merchant Escort trophy: doubles the output of one system ability. */
+  abilityUpgrade?: { system: SystemType; abilityIndex: number };
+  /** Adaptive Drone gear: at turn start, +N⚡ to your lowest system (auto). */
+  turnStartLowestPower?: number;
   endGamePenalty?: {
     fame?: number;
     credits?: number;
@@ -282,20 +365,35 @@ export interface TrackMission {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface CaptainAbility {
-  // Start of game bonuses
-  startBonus?: Partial<PowerState>;
-  startPenalty?: number;
-
-  // Turn start effects
-  turnStart?: 'credit' | 'powerToHighest';
-
   // Passive abilities
-  freeMove?: number;
-  doubleActivate?: boolean;
+  freeMove?: number; // Navigator: once/turn, 1 free move
+  doubleActivate?: boolean; // Broker: once/turn, activate one system ability twice
 
-  // Triggered abilities
-  trigger?: string;
-  reward?: 'credit' | 'draw' | 'giveHazard';
+  // ─── v4 captain abilities ───
+  /** Tycoon: credits carry over between turns, up to N. */
+  creditBank?: number;
+  /** Strategist: the Computers 3⚡ ability looks at 4 and keeps 2. */
+  drawKeepUpgrade?: boolean;
+  /** Technologist: once/turn, reallocate up to N⚡ between your systems. */
+  reallocatePerTurn?: number;
+  /** Wanderer: when you reveal a face-down mission, +power⚡ (choice) and +draw cards, max maxPerTurn times/turn. */
+  onRevealMission?: { power: number; draw: number; maxPerTurn: number };
+  /** Ranger: at turn start, if not at a station, +powerChoice⚡ and +credits. */
+  offStationTurnStart?: { powerChoice: number; credits: number };
+  /** Daredevil: when you clear a hazard, +powerChoice⚡ and +credits. */
+  onClearHazard?: { powerChoice: number; credits: number };
+  /** Engineer: when you install a card, +N⚡ (choice). */
+  onInstallPower?: number;
+  /** Scrapper: when you trash a card, +N credits. */
+  onTrashCredits?: number;
+  /** Veteran: when you give a hazard, +N⚡ (choice). */
+  onGiveHazardPower?: number;
+  /**
+   * Pirate bundle: cannot complete missions; Weapons abilities have no
+   * once-per-turn limit; +2 Fame when giving a hazard; may spend hazards
+   * from hand as credits when buying (returned to the hazard deck).
+   */
+  pirate?: boolean;
 }
 
 export interface Captain {
@@ -303,6 +401,8 @@ export interface Captain {
   name: string;
   effect: string;
   ability: CaptainAbility;
+  /** v4: asymmetric starting power array (sums to 5; also the per-turn identity). */
+  startingArray: PowerState;
   flavor?: string;
   image?: string;
 }
@@ -378,6 +478,24 @@ export interface Player {
 
   // Turn tracking for reveals
   revealedStacksThisTurn: Record<1 | 3 | 5, number | false>; // Tracks which stack index was revealed per tier this turn (false = none)
+
+  // ─── v4 turn state ───
+  /** Uses of activated install/gear abilities this turn, keyed by source instanceId. */
+  usedInstallAbilities: Record<string, number>;
+  /** Technologist: reallocate used this turn. */
+  usedCaptainReallocate: boolean;
+  /** Wanderer: reveal-trigger fires so far this turn. */
+  captainRevealTriggersThisTurn: number;
+  /** Interceptor Mode: bonus ⚡ (choice) granted when you complete a mission this turn. */
+  missionBonusPowerThisTurn: number;
+  /** Detonator Relay install: one-shot discount on your next mission completion. */
+  nextMissionDiscount: number;
+  /** Intimidation play: Weapons ⚡ may be spent as credits when buying this turn. */
+  weaponsAsCreditsThisTurn: boolean;
+  /** Hazards cleared this turn (Scorch Protocol v4). */
+  hazardsClearedThisTurn: number;
+  /** Fame cards bought (set aside, never enter the deck). */
+  fameCardsBought: FameCard[];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -436,14 +554,20 @@ export interface PendingAction {
     // Interaction types
     | 'forceDiscard' | 'chooseOpponentDiscard' | 'choosePowerLoss' | 'pullPlayer' | 'forceUninstall' | 'interactionChoice' | 'chooseOpponentInstall'
     // Install effect types
-    | 'mayDiscardToDraw' | 'maySwapHandDiscard' | 'selectSwapDiscard';
+    | 'mayDiscardToDraw' | 'maySwapHandDiscard' | 'selectSwapDiscard'
+    // ─── v4 pending types ───
+    | 'reallocatePower'      // Remote Uplink play: choice = PowerReallocation[]
+    | 'chooseDiscardPile'    // Echo Engine v4: choice = playerId whose discard top to copy
+    | 'giveHazardUpTo'       // Chain Reaction: choice = playerId or null to stop (data.remaining tracks count)
+    | 'buyDestination'       // Express Lane: choice = 'deck' | 'discard' (or 'hand' when Refit Contract installed)
+    | 'clearOwnHazardFree';  // Salvage Rig play: choice = hazardInstanceId or null
   playerId: number;
   data?: {
     amount?: number;
     cardTitle?: string;
     card?: CardInstance;
     cards?: CardInstance[];
-    source?: 'hand' | 'discard' | 'both' | 'giveHazardAtLocation' | 'giveHazardAnywhere';
+    source?: 'hand' | 'discard' | 'both' | 'giveHazardAtLocation' | 'giveHazardAnywhere' | 'passHazardFromHand';
     hazards?: CardInstance[];
     mission?: MissionInstance;
     powerAmount?: number;
@@ -463,6 +587,13 @@ export interface PendingAction {
     opponentHand?: CardInstance[]; // Revealed hand for chooseOpponentDiscard
     discardAmount?: number; // For multi-discard (Contract Breach)
     selectedCardId?: string; // For swap: the hand card chosen in step 1
+
+    // v4 fields
+    remaining?: number; // giveHazardUpTo: hazards left to assign
+    alreadyTargeted?: number[]; // giveHazardUpTo: players already hit (must be different)
+    powerPerHazard?: number; // giveHazardUpTo: ⚡ gained per hazard given
+    boughtCard?: CardInstance; // buyDestination: the card awaiting placement
+    destinations?: Array<'deck' | 'discard' | 'hand'>; // buyDestination: legal placements
   };
 }
 
@@ -477,6 +608,7 @@ export interface GameState {
   missionPools: MissionPools;
   marketStacks: MarketStacks;
   fameMarket: FameMarket; // buyable Fame cards per station
+  fameMarketEnabled: boolean; // setup toggle — physical GenCon build plays without Fame cards (default off)
   hazardDeck: CardInstance[];
   pendingMissionReplacements: number[]; // Locations that need new missions at end of turn
 
@@ -519,15 +651,28 @@ export type GameAction =
   | { type: 'INSTALL_CARD'; cardInstanceId: string; targetSystem: SystemType }
   | { type: 'ACTIVATE_SYSTEM'; system: SystemType; abilityIndex: number; targetPlayerId?: number }
   | { type: 'MOVE'; direction: -1 | 1 }
-  | { type: 'COMPLETE_MISSION' }
-  | { type: 'BUY_CARD'; stackIndex: number; cardIndex: number }
-  | { type: 'BUY_AND_INSTALL'; stackIndex: number; targetSystem: SystemType; cardIndex?: number }
+  | { type: 'COMPLETE_MISSION'; location?: number } // location: adjacent completion via Remote Ops
+  | { type: 'BUY_CARD'; stackIndex: number; cardIndex: number; station?: 1 | 3 | 5 } // station: remote buying via Market Insider
+  | { type: 'BUY_AND_INSTALL'; stackIndex: number; targetSystem: SystemType; cardIndex?: number; station?: 1 | 3 | 5 }
   | { type: 'BUY_FAME_CARD' }
   | { type: 'END_TURN' }
   | { type: 'RESOLVE_PENDING'; choice: unknown }
   | { type: 'CLEAR_HAZARD'; hazardInstanceId: string }
   | { type: 'REVEAL_STACK'; station: 1 | 3 | 5; stackIndex: number }
-  | { type: 'RESTART_TURN' };
+  | { type: 'RESTART_TURN' }
+  // ─── v4 actions ───
+  /** Use an activated install/gear ability (Remote Uplink, Pursuit Drive, Intimidation, Scrap Furnace, System Check). */
+  | {
+      type: 'USE_INSTALL_ABILITY';
+      system: SystemType;
+      source: 'installation' | 'gear';
+      reallocations?: PowerReallocation[];
+      targetPlayerId?: number;
+      convertAmount?: number;
+      discardCardInstanceId?: string;
+    }
+  /** Technologist: once/turn reallocate up to 2⚡. */
+  | { type: 'USE_CAPTAIN_ABILITY'; reallocations: PowerReallocation[] };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Simulation

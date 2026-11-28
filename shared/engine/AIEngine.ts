@@ -265,6 +265,16 @@ export class AIEngine {
       }
 
       case 'choosePowerLoss': {
+        // v4 Siphon Array steal: WE choose which of the TARGET's systems to steal from
+        if (pending.data?.interactionType === 'steal' && pending.data.targetPlayerId !== undefined) {
+          const stealTarget = state.players.find(p => p.id === pending.data!.targetPlayerId);
+          if (stealTarget) {
+            const best = (['weapons', 'computers', 'engines', 'logistics'] as const)
+              .filter(s => stealTarget.currentPower[s] > 0)
+              .sort((a, b) => stealTarget.currentPower[b] - stealTarget.currentPower[a]);
+            return { type: 'RESOLVE_PENDING', choice: best[0] ?? 'weapons' };
+          }
+        }
         // Lose power from system with most power (least impactful)
         const systems = (['weapons', 'computers', 'engines', 'logistics'] as const)
           .filter(s => player.currentPower[s] > 0)
@@ -326,6 +336,52 @@ export class AIEngine {
         } else {
           return { type: 'RESOLVE_PENDING', choice: player.discard[0]?.instanceId ?? null };
         }
+
+      // ── v4 pending actions ───────────────────────────────────────────
+
+      case 'giveHazardUpTo': {
+        // Hit the fame leader among remaining valid targets
+        const ids = pending.data?.targetPlayerIds ?? [];
+        const targets = state.players.filter(p => ids.includes(p.id));
+        if (targets.length === 0) return { type: 'RESOLVE_PENDING', choice: null };
+        const leader = targets.reduce((best, p) => (p.fame > best.fame ? p : best));
+        return { type: 'RESOLVE_PENDING', choice: leader.id };
+      }
+
+      case 'chooseDiscardPile': {
+        // Echo Engine: copy the highest-value available top card
+        const ids = pending.data?.targetPlayerIds ?? [];
+        let bestId: number | null = null;
+        let bestScore = -Infinity;
+        for (const id of ids) {
+          const p = state.players.find(pl => pl.id === id);
+          const top = p && p.discard.length > 0 ? p.discard[p.discard.length - 1] : null;
+          if (top && top.type !== 'hazard') {
+            const score = this.scoreCardValue(top, player);
+            if (score > bestScore) { bestScore = score; bestId = id; }
+          }
+        }
+        return { type: 'RESOLVE_PENDING', choice: bestId };
+      }
+
+      case 'buyDestination': {
+        const destinations = pending.data?.destinations ?? ['discard'];
+        const pick = destinations.includes('hand') ? 'hand' : destinations.includes('deck') ? 'deck' : 'discard';
+        return { type: 'RESOLVE_PENDING', choice: pick };
+      }
+
+      case 'clearOwnHazardFree': {
+        const hazards = pending.data?.hazards ?? [];
+        return { type: 'RESOLVE_PENDING', choice: hazards[0]?.instanceId ?? null };
+      }
+
+      case 'reallocatePower':
+        // Greedy AI: skip optional reallocation
+        return { type: 'RESOLVE_PENDING', choice: null };
+
+      case 'installChoice':
+        // Efficient Routing: prefer the credit (option 0)
+        return { type: 'RESOLVE_PENDING', choice: 0 };
 
       default:
         // Unknown pending action, try to resolve it
@@ -900,9 +956,14 @@ export class AIEngine {
             const opponentsHere = state.players.filter(p => p.id !== player.id && p.location === player.location);
             score = opponentsHere.length > 0 ? 3 * this.weights.hazardPriority : 0;
             break;
-          case 'giveHazardAnywhere':
-            score = state.players.length > 1 ? 4 * this.weights.hazardPriority : 0;
+          case 'passHazardFromHand': {
+            // v4: dump one of OUR hazards on someone — strong when we're holding one
+            const hazardsInHand = player.hand.filter(c => c.type === 'hazard').length;
+            score = hazardsInHand > 0 && state.players.length > 1
+              ? 4 + 2 * this.weights.hazardPriority
+              : 0;
             break;
+          }
         }
 
         if (score > ability.cost) { // Only if benefit outweighs power cost

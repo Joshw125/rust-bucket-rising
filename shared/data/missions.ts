@@ -28,8 +28,8 @@ export const NEAR_MISSIONS: Mission[] = [
     fame: 2,
     type: 'Diplomacy',
     rewardType: 'gear',
-    reward: '+1⚡ if 3+ missions',
-    rewardData: { conditionalPower: { trigger: 'missions3plus', amount: 1 } },
+    reward: '+1⚡',
+    rewardData: { powerChoice: 1 },
   },
   {
     id: 'cargo-recovery',
@@ -50,8 +50,8 @@ export const NEAR_MISSIONS: Mission[] = [
     fame: 2,
     type: 'Exploration',
     rewardType: 'trophy',
-    reward: 'Gain credits: +1⚡',
-    rewardData: { passive: { trigger: 'onGainCredits', power: 1 } },
+    reward: 'Buy a card: +1⚡',
+    rewardData: { passive: { trigger: 'onBuy', power: 1 } },
   },
   {
     id: 'perimeter-patrol',
@@ -72,8 +72,10 @@ export const NEAR_MISSIONS: Mission[] = [
     fame: 2,
     type: 'Maintenance',
     rewardType: 'gear',
-    reward: '+1⚡ if 2+ cards played',
-    rewardData: { conditionalPower: { trigger: 'cards2plus', amount: 1 } },
+    reward: 'Once/turn: reallocate 1⚡',
+    // Physical text says "at turn start"; digitally this is usable once per turn
+    // (strictly more flexible — flagged for the holistic review).
+    rewardData: { activated: { kind: 'reallocate', amount: 1, usesPerTurn: 1, description: 'Once per turn: reallocate 1⚡ between your systems.' } },
   },
   {
     id: 'black-box-retrieval',
@@ -94,8 +96,8 @@ export const NEAR_MISSIONS: Mission[] = [
     fame: 2,
     type: 'Diplomacy',
     rewardType: 'trophy',
-    reward: 'If alone: +1⚡',
-    rewardData: { passive: { trigger: 'ifAlone', power: 1 } },
+    reward: 'Logistics 1⚡ ability yields 2 Credits',
+    rewardData: { abilityUpgrade: { system: 'logistics', abilityIndex: 0 } },
   },
   {
     id: 'fence-the-goods',
@@ -167,8 +169,8 @@ export const MID_MISSIONS: Mission[] = [
     fame: 3,
     type: 'Exploration',
     rewardType: 'gear',
-    reward: '+2⚡. EoG: -1 Fame if kept',
-    rewardData: { powerChoice: 2, endGamePenalty: { fame: -1 } },
+    reward: '+2⚡. Game end: -2 Fame if still installed',
+    rewardData: { powerChoice: 2, endGamePenalty: { fame: -2 } },
   },
   {
     id: 'orbital-tax-evasion',
@@ -200,8 +202,8 @@ export const MID_MISSIONS: Mission[] = [
     fame: 4,
     type: 'Trade',
     rewardType: 'gear',
-    reward: '+1⚡. Alone: +1 credit',
-    rewardData: { powerChoice: 1, conditionalCredits: { trigger: 'ifAlone', amount: 1 } },
+    reward: '+1⚡ and +1 Credit',
+    rewardData: { powerChoice: 1, credits: 1 },
   },
   {
     id: 'hazard-bounty',
@@ -233,8 +235,8 @@ export const MID_MISSIONS: Mission[] = [
     fame: 4,
     type: 'Exploration',
     rewardType: 'gear',
-    reward: '+2⚡ if 5+ cards',
-    rewardData: { conditionalPower: { trigger: 'cards5plus', amount: 2 } },
+    reward: 'Turn start: +1⚡ to lowest system',
+    rewardData: { turnStartLowestPower: 1 },
   },
 ];
 
@@ -262,8 +264,8 @@ export const DEEP_MISSIONS: Mission[] = [
     fame: 6,
     type: 'Combat',
     rewardType: 'gear',
-    reward: '+2⚡. 2+ hazards: +4⚡',
-    rewardData: { powerChoice: 2, conditionalPower: { trigger: 'hazards2plus', amount: 4 } },
+    reward: '+2⚡. Receive a hazard: +1⚡',
+    rewardData: { powerChoice: 2, passive: { trigger: 'onReceiveHazard', power: 1 } },
   },
   {
     id: 'silent-exchange',
@@ -295,8 +297,8 @@ export const DEEP_MISSIONS: Mission[] = [
     fame: 5,
     type: 'Diplomacy',
     rewardType: 'trophy',
-    reward: '+1⚡. Station: +2 credits',
-    rewardData: { powerChoice: 1, conditionalCredits: { trigger: 'atStation', amount: 2 } },
+    reward: '+1⚡. Move onto a station: +2 Credits',
+    rewardData: { powerChoice: 1, passive: { trigger: 'onMoveOntoStation', credits: 2 } },
   },
   {
     id: 'hazard-dump-zone',
@@ -317,8 +319,8 @@ export const DEEP_MISSIONS: Mission[] = [
     fame: 5,
     type: 'Exploration',
     rewardType: 'gear',
-    reward: '+2⚡. Solo mission: +2⚡',
-    rewardData: { powerChoice: 2, conditionalPower: { trigger: 'soloMission', amount: 2 } },
+    reward: '+2⚡',
+    rewardData: { powerChoice: 2 },
   },
   {
     id: 'warlords-convoy',
@@ -349,9 +351,9 @@ export const DEEP_MISSIONS: Mission[] = [
     requirements: { computers: 2, engines: 2, logistics: 4 },
     fame: 5,
     type: 'Exploration',
-    rewardType: 'gear',
-    reward: '+3⚡. EoG: -2 credits if kept',
-    rewardData: { powerChoice: 3, endGamePenalty: { credits: -2 } },
+    rewardType: 'bolt',
+    reward: '+3⚡. You may trash up to 2 cards',
+    rewardData: { powerChoice: 3, mayTrash: 2 },
   },
 ];
 

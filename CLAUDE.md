@@ -24,7 +24,7 @@ React 18 / TypeScript / Vite / Tailwind / Zustand / WebSocket server.
 **Key implication for development:** `shared/` is imported by both sides. Edits to `shared/engine/GameEngine.ts` affect both local AI games (client-side) and online games (server-side) — they're the same code.
 
 ### Server version health check
-`GET https://rust-bucket-rising.onrender.com/health` → returns `version: 4, architecture: 'server-authoritative'`. If you see `version: 2 or 3`, the server hasn't been redeployed since the Phase 2 migration.
+`GET https://rust-bucket-rising.onrender.com/health` → returns `version: 5, ruleset: 'v4', architecture: 'server-authoritative'`. `version: 4` = pre-v4-ruleset build; `version: 2/3` = pre-Phase-2 migration.
 
 ## Google Sheets Integration
 
@@ -64,19 +64,28 @@ npx tsx sync/push-to-sheets.ts cell "tab" A2 val  # Write single cell
 - `bolt.png` / `gear.png` / `trophy.png` — reward type icons
 
 ## Key Data Files (now under shared/)
-- `shared/data/cards.ts` — 34 action cards (5 T1 + 20 T2 + 9 T3) + 10 hazard types
-- `shared/data/captains.ts` — 9 captains with ability objects (Ghost excluded from selection)
-- `shared/data/missions.ts` — 30 missions across 3 zones (near/mid/deep)
-- `shared/data/constants.ts` — Game settings
+- `shared/data/cards.ts` — 53 action cards (5 T1 + 37 T2 + 11 T3) + 10 hazard types (v4 set)
+- `shared/data/captains.ts` — 12 captains, each with a starting array summing to 5 (Pirate deliberately breaks the shape: W4 E1, alt-win "mess-around tier")
+- `shared/data/missions.ts` — 30 missions across 3 zones (near/mid/deep), v3-rework rewards
+- `shared/data/constants.ts` — Game settings (Weapons abilities cost 2⚡/4⚡ in v4)
 - `shared/types/index.ts` — All type definitions
 - `shared/types/multiplayer.ts` — WebSocket message protocol (used by both client and server)
 
+**The app implements the v4 (GenCon print) ruleset as of Nov 2026.** Canon for card/captain
+content is the v4 sheet tabs (including the user's Aug 2026 edits). The sheet owns
+costs/copies/fame; the app owns effectData/installData. `design/GENCON-RULES-REFERENCE.md`
+is the canonical rules summary.
+
 ## Game Mechanics Quick Reference
 - 4 systems: Weapons, Computers, Engines, Logistics (max 6 power each)
-- **Power resets at the start of each turn** (to starting values = base 1 + captain bonus + installation bonuses). Credits reset too — a card giving `credits` only matters if spent that same turn.
-- **Installations persist.** An installed card activates its `installData` effects at every turn start. Stacking installs is the scaling engine of the game.
+- **Power PERSISTS across turns** (capped at 6/system; spent on missions/abilities, drained by hazards). Installs + recurring captain abilities are per-turn income. The old per-turn power reset was a bug, fixed June 2026. Credits DO reset each turn — a card giving `credits` only matters if spent that same turn (exception: v4 Tycoon banks up to 3).
+- **Installations persist.** An installed card activates its `installData` effects at every turn start. Stacking installs is the scaling engine of the game. v4 adds ACTIVATED installs (`installData.activated`, used via the `USE_INSTALL_ABILITY` action), ability-upgrade "tuning chips", and rule-bender installs (8⚡ cap, buy-to-hand, buy-anywhere, adjacent-mission completion...).
 - 3-phase turns: Initial (installations fire, hand drawn) → Action (unlimited plays) → Cleanup (discard hand, draw 5)
 - 6 fixed locations, markets at stations 1/3/5, missions at all locations
+- **v4 system abilities**: Weapons 2⚡ give-hazard-local (from deck) / 3⚡ pass a hazard FROM YOUR HAND to any player (per the printed ship mats — user ruling Nov 2026; the old "4⚡ anywhere from deck" in early drafts of the rules reference is dead); Computers 1⚡ draw / 3⚡ draw-3-keep-1; Engines 1⚡ move; Logistics 1⚡ credit / 3⚡ trash. Weapons Core install = W abilities cost 1⚡ less.
+- **v4 market rule**: once per turn AT a station you may look through ONE stack; it stays open permanently for everyone. Buy ANY card from an open stack. T1 always open.
+- **Fame law**: every card costing 5–6 credits awards 1 Fame on purchase; 7+ awards 2.
+- **Fame cards** (Sponsor Plug etc.) are a setup-toggle variant, default OFF (matches the physical GenCon build).
 - **Missions at locations 2-6 start hidden.** Only L1 is revealed at game start. Missions reveal when any player visits or when replaced after completion.
 - 25 Fame to trigger final round. All remaining players take one more turn, then end-game hazard penalty applies: **-1 Fame per hazard still in deck** (1:1, not 1:3; docs briefly claimed the latter — they lied).
 - Hazard copies: 3 for common (first 5), 1 for rare (last 5)
@@ -142,10 +151,9 @@ Push to main → manually deploy both services from Render dashboard.
 
 ## Known design/implementation mismatches (to fix)
 
-Identified during April 2026 playtest:
-
-- **Mag-Leash** install text says "+1 move" but `installData` grants `+1 power` on hazard given. Either rewrite text or change data.
-- **Targeting Array** install effect (`conditionalMissionDiscount`) is declared but `applyInstallationEffects` doesn't read it. Effect is dead code.
+- ~~**Mag-Leash** install text says "+1 move" but `installData` grants `+1 power`~~ — **FIXED in v4** (installData is now `conditionalMoves` on giving a hazard, matching the printed text).
+- ~~**Targeting Array** `conditionalMissionDiscount` dead code~~ — **FIXED**: the play-effect conditional discount is implemented in `applyCardEffects`; the v4 install is a plain +1⚡ Weapons.
+- **v4 digital simplifications to revisit** (engine auto-resolves choices the physical game gives the player): triggered "+N⚡ (your choice)" from captains/installs auto-allocates to the highest non-capped system (`gainChoicePower`); Discount Countermeasures' block reaction auto-fires, discarding the cheapest hand card; System Check gear's "at turn start" reallocate is a once-per-turn activated ability; Asteroid Siege's on-receive power goes to the gear's own system.
 - ~~Mission reward `credits: 1` "double-dips" on gear rewards~~ — **RULED INTENTIONAL (July 2026)**: a gear's benefit starts the turn you earn it — the completion payout is the *first tick* of the ongoing effect, which then recurs each turn start. Not a bug; do not "fix".
 - ~~`cardIndex` in BUY_CARD / BUY_AND_INSTALL is unenforced~~ — **RULED INTENTIONAL (July 2026)**: looking through a stack grants access to buy ANY card in it. The engine was correct; the "top card only" rulebook claim was wrong. Not a bug; do not "fix".
 

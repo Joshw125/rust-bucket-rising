@@ -26,6 +26,7 @@ import { AnimationOverlay } from './AnimationOverlay';
 import { GameLogPanel } from './GameLogPanel';
 import { FameTrack } from './FameTrack';
 import { ActionButtonWithTooltip } from './ActionTooltip';
+import { ReallocateModal } from './ReallocateModal';
 import { PLAYER_COLORS } from './SpaceTrack';
 import type { SystemType, MissionInstance, CardInstance, Player, Captain } from '@shared/types';
 import { useState, useCallback, useEffect, useRef, createContext, useContext } from 'react';
@@ -257,6 +258,9 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
   const canRestart = canRestartTurn();
 
   // Check if can complete mission at current location (delegate to engine for single source of truth)
+  // TODO(v4): adjacent mission completion UI — when the player has an install with
+  // installData.completeAdjacentMissions (Remote Ops), offer a "Complete (Remote Ops)"
+  // option for revealed missions at adjacent locations via COMPLETE_MISSION { location }.
   const trackMission = gameState.trackMissions[currentPlayer.location];
   const missionRevealed = trackMission?.revealed;
   const meetsMissionRequirements = storeCanCompleteMission();
@@ -922,23 +926,50 @@ function TargetPlayerModal() {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Draw 3 Keep 1 Modal (Computers 3-power ability)
+// v4: data.amount = number to KEEP (1 normally, 2 for the Strategist captain)
 // ─────────────────────────────────────────────────────────────────────────────
 
 function Draw3Keep1Modal() {
   const gameState = useGameStore((s) => s.gameState);
   const dispatch = useGameStore((s) => s.dispatch);
   const shouldShow = useShouldShowPendingAction();
+  const [selected, setSelected] = useState<number[]>([]);
+
+  // Reset selection when a new draw3keep1 prompt appears
+  const pendingAction = gameState?.pendingAction;
+  const cardsKey = pendingAction?.type === 'draw3keep1'
+    ? (pendingAction.data?.cards ?? []).map(c => c.instanceId).join(',')
+    : '';
+  const prevKeyRef = useRef('');
+  if (cardsKey !== prevKeyRef.current) {
+    prevKeyRef.current = cardsKey;
+    if (selected.length > 0) setSelected([]);
+  }
 
   if (!gameState) return null;
-
-  const pendingAction = gameState.pendingAction;
   if (pendingAction?.type !== 'draw3keep1') return null;
   if (!shouldShow) return null;
 
   const cards = pendingAction.data?.cards ?? [];
+  const keepCount = Math.min(pendingAction.data?.amount ?? 1, cards.length);
+  const discardCount = cards.length - keepCount;
 
   const handleKeep = (index: number) => {
     dispatch({ type: 'RESOLVE_PENDING', choice: index });
+  };
+
+  const toggleSelect = (index: number) => {
+    setSelected(prev =>
+      prev.includes(index)
+        ? prev.filter(i => i !== index)
+        : prev.length < keepCount ? [...prev, index] : prev
+    );
+  };
+
+  const confirmMulti = () => {
+    if (selected.length !== keepCount) return;
+    dispatch({ type: 'RESOLVE_PENDING', choice: selected });
+    setSelected([]);
   };
 
   return (
@@ -946,25 +977,65 @@ function Draw3Keep1Modal() {
       <div className="game-panel p-6 max-w-2xl">
         <div className="text-center mb-4">
           <div className="text-4xl mb-2">🔍</div>
-          <h2 className="text-2xl font-bold text-computers-light">Choose 1 Card to Keep</h2>
-          <p className="text-slate-400 text-sm mt-2">The other 2 cards will be discarded</p>
+          <h2 className="text-2xl font-bold text-computers-light">
+            Choose {keepCount} Card{keepCount > 1 ? 's' : ''} to Keep
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">
+            The other {discardCount} card{discardCount !== 1 ? 's' : ''} will be discarded
+            {keepCount > 1 && ` (${selected.length}/${keepCount} selected)`}
+          </p>
         </div>
 
         <div className="flex gap-4 justify-center">
           {cards.map((card, idx) => (
             <div key={card.instanceId || idx} className="relative group">
-              <Card card={card} size="normal" />
-              <button
-                className="absolute inset-0 bg-computers/0 group-hover:bg-computers/30 transition-colors rounded flex items-center justify-center opacity-0 group-hover:opacity-100"
-                onClick={() => handleKeep(idx)}
-              >
-                <span className="bg-computers text-white px-3 py-2 rounded font-bold text-sm shadow-lg">
-                  Keep This
-                </span>
-              </button>
+              <Card card={card} size="normal" selected={keepCount > 1 && selected.includes(idx)} />
+              {keepCount === 1 ? (
+                <button
+                  className="absolute inset-0 bg-computers/0 group-hover:bg-computers/30 transition-colors rounded flex items-center justify-center opacity-0 group-hover:opacity-100"
+                  onClick={() => handleKeep(idx)}
+                >
+                  <span className="bg-computers text-white px-3 py-2 rounded font-bold text-sm shadow-lg">
+                    Keep This
+                  </span>
+                </button>
+              ) : (
+                <button
+                  className={clsx(
+                    'absolute inset-0 transition-colors rounded flex items-center justify-center',
+                    selected.includes(idx)
+                      ? 'bg-computers/30'
+                      : 'bg-computers/0 group-hover:bg-computers/20 opacity-0 group-hover:opacity-100',
+                  )}
+                  onClick={() => toggleSelect(idx)}
+                >
+                  <span className="bg-computers text-white px-3 py-2 rounded font-bold text-sm shadow-lg">
+                    {selected.includes(idx) ? 'Keeping ✓' : 'Keep This'}
+                  </span>
+                </button>
+              )}
             </div>
           ))}
         </div>
+
+        {keepCount > 1 && (
+          <div className="flex justify-center mt-4">
+            <button
+              className={clsx(
+                'px-6 py-2 rounded-lg font-bold transition-all',
+                selected.length === keepCount
+                  ? 'bg-computers hover:brightness-110 text-white'
+                  : 'bg-slate-700 text-slate-500 cursor-not-allowed',
+              )}
+              onClick={confirmMulti}
+              disabled={selected.length !== keepCount}
+            >
+              {selected.length === keepCount
+                ? `Keep ${keepCount} Cards`
+                : `Select ${keepCount - selected.length} more`}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1037,6 +1108,345 @@ function MoveOtherPlayerModal() {
         </div>
       </div>
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// v4 Pending Modals — Reallocate / Echo Engine / Chain Reaction / Express Lane /
+// Salvage Rig / Efficient Routing
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Remote Uplink play (and similar): move up to data.amount ⚡ between systems
+function ReallocatePowerPendingModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'reallocatePower') return null;
+  if (!shouldShow) return null;
+
+  const player = gameState.players.find(p => p.id === pending.playerId);
+  if (!player) return null;
+
+  const amount = pending.data?.amount ?? 1;
+
+  return (
+    <ReallocateModal
+      title={pending.data?.cardTitle ?? 'Reallocate Power'}
+      subtitle={`Move up to ${amount}⚡ between your systems`}
+      maxAmount={amount}
+      player={player}
+      onConfirm={(reallocations) => dispatch({ type: 'RESOLVE_PENDING', choice: reallocations })}
+      onSkip={() => dispatch({ type: 'RESOLVE_PENDING', choice: null })}
+    />
+  );
+}
+
+// Echo Engine v4: play a COPY of the top card of any player's discard pile
+function ChooseDiscardPileModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'chooseDiscardPile') return null;
+  if (!shouldShow) return null;
+
+  const targetIds = pending.data?.targetPlayerIds ?? [];
+  const targets = gameState.players.filter(p => targetIds.includes(p.id));
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-md">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">📼</div>
+          <h2 className="text-2xl font-bold text-computers-light">
+            {pending.data?.cardTitle ?? 'Echo Engine'}
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">Play a copy of the top card of a discard pile</p>
+        </div>
+
+        <div className="space-y-2 mb-4">
+          {targets.map((player) => {
+            const topCard = player.discard[player.discard.length - 1];
+            if (!topCard) return null;
+            return (
+              <button
+                key={player.id}
+                className="w-full p-3 rounded-lg font-semibold text-white bg-slate-700 hover:bg-computers/30 transition-all border-2 border-slate-600 hover:border-computers flex items-center justify-between"
+                onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: player.id })}
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">👤</span>
+                  <span>{player.name}</span>
+                </div>
+                <span className="text-computers-light text-sm">{topCard.title}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          className="w-full py-2 rounded-lg font-semibold text-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all"
+          onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: null })}
+        >
+          Skip
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Chain Reaction: give hazards to up to N different opponents, one at a time
+function GiveHazardUpToModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'giveHazardUpTo') return null;
+  if (!shouldShow) return null;
+
+  const targetIds = pending.data?.targetPlayerIds ?? [];
+  const targets = gameState.players.filter(p => targetIds.includes(p.id));
+  const remaining = pending.data?.remaining ?? 1;
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-md">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">☢️</div>
+          <h2 className="text-2xl font-bold text-weapons-light">
+            {pending.data?.cardTitle ?? 'Chain Reaction'}
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">
+            Give a hazard ({remaining} left) — each opponent can only be hit once
+          </p>
+        </div>
+
+        <div className="space-y-2 mb-4">
+          {targets.map((player) => (
+            <button
+              key={player.id}
+              className="w-full p-3 rounded-lg font-semibold text-white bg-slate-700 hover:bg-weapons/30 transition-all border-2 border-slate-600 hover:border-weapons flex items-center justify-between"
+              onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: player.id })}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-lg">👤</span>
+                <span>{player.name}</span>
+                <span className="text-slate-500 text-sm">({player.captain.name})</span>
+              </div>
+              <div className="text-sm text-slate-400">📍 Location {player.location}</div>
+            </button>
+          ))}
+        </div>
+
+        <button
+          className="w-full py-2 rounded-lg font-semibold text-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all"
+          onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: null })}
+        >
+          Stop
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Express Lane / Refit Contract: choose where the bought card goes
+function BuyDestinationModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'buyDestination') return null;
+  if (!shouldShow) return null;
+
+  const boughtCard = pending.data?.boughtCard;
+  const destinations = pending.data?.destinations ?? ['discard'];
+
+  const destLabels: Record<'deck' | 'discard' | 'hand', string> = {
+    deck: 'Top of deck',
+    hand: 'Hand',
+    discard: 'Discard pile',
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-sm">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">📦</div>
+          <h2 className="text-2xl font-bold text-amber-400">Where does it go?</h2>
+          {boughtCard && <p className="text-slate-300 mt-1">"{boughtCard.title}"</p>}
+        </div>
+
+        {boughtCard && (
+          <div className="flex justify-center mb-4">
+            <Card card={boughtCard} size="normal" />
+          </div>
+        )}
+
+        <div className="space-y-2">
+          {destinations.map((dest) => (
+            <button
+              key={dest}
+              className="w-full p-3 rounded-lg font-semibold text-white bg-slate-700 hover:bg-amber-500/20 transition-all border-2 border-slate-600 hover:border-amber-500"
+              onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: dest })}
+            >
+              {destLabels[dest]}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Salvage Rig play: clear one of your hazards for free
+function ClearOwnHazardFreeModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'clearOwnHazardFree') return null;
+  if (!shouldShow) return null;
+
+  const hazards = pending.data?.hazards ?? [];
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-lg">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">🛠️</div>
+          <h2 className="text-2xl font-bold text-logistics-light">
+            {pending.data?.cardTitle ?? 'Salvage Rig'}
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">Clear one of your hazards for free</p>
+        </div>
+
+        <div className="space-y-2 mb-4">
+          {hazards.map((hazard) => (
+            <button
+              key={hazard.instanceId}
+              className="w-full p-3 rounded-lg bg-red-900/30 hover:bg-red-900/50 transition-all border-2 border-red-700 hover:border-red-500 flex items-center justify-between text-left"
+              onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: hazard.instanceId })}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-lg">☢️</span>
+                <div className="min-w-0">
+                  <div className="font-bold text-red-400 text-sm">{hazard.title}</div>
+                  <div className="text-slate-400 text-xs truncate">
+                    {(hazard as { effect?: string }).effect}
+                  </div>
+                </div>
+              </div>
+              <span className="flex-none bg-green-700 text-white px-2 py-1 rounded text-xs font-bold ml-2">
+                Clear Free
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <button
+          className="w-full py-2 rounded-lg font-semibold text-sm bg-slate-700 hover:bg-slate-600 text-slate-300 transition-all"
+          onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: null })}
+        >
+          Skip
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Efficient Routing install: pick one of the two install effects this turn
+function InstallChoiceModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'installChoice') return null;
+  if (!shouldShow) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-sm">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">🔀</div>
+          <h2 className="text-2xl font-bold text-logistics-light">
+            {pending.data?.cardTitle ?? 'Install Effect'}
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">Choose one effect this turn</p>
+        </div>
+
+        <div className="space-y-2">
+          <button
+            className="w-full p-3 rounded-lg font-semibold text-white bg-slate-700 hover:bg-amber-500/20 transition-all border-2 border-slate-600 hover:border-amber-500"
+            onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: 0 })}
+          >
+            💰 +1 Credit
+          </button>
+          <button
+            className="w-full p-3 rounded-lg font-semibold text-white bg-slate-700 hover:bg-logistics/30 transition-all border-2 border-slate-600 hover:border-logistics"
+            onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: 1 })}
+          >
+            🗑️ Trash a card
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Captain Reallocate Button (Technologist) — rendered near the captain/stats area
+// ─────────────────────────────────────────────────────────────────────────────
+
+function CaptainReallocateButton({ player, isMyTurn }: { player: Player; isMyTurn: boolean }) {
+  const dispatch = useGameStore((s) => s.dispatch);
+  const [open, setOpen] = useState(false);
+
+  const perTurn = player.captain.ability.reallocatePerTurn;
+  if (!perTurn || player.usedCaptainReallocate) return null;
+
+  return (
+    <>
+      <button
+        className={clsx(
+          'px-2 py-0.5 rounded text-xs font-bold transition-all',
+          isMyTurn
+            ? 'bg-amber-500/20 hover:bg-amber-500/40 text-amber-400 border border-amber-500/40'
+            : 'bg-slate-800 text-slate-600 border border-slate-700 cursor-not-allowed',
+        )}
+        onClick={() => isMyTurn && setOpen(true)}
+        disabled={!isMyTurn}
+        title={player.captain.effect}
+      >
+        🔀 Reallocate {perTurn}⚡
+      </button>
+      {open && (
+        <ReallocateModal
+          title={`${player.captain.name}: Reallocate`}
+          subtitle={`Move up to ${perTurn}⚡ between your systems (once per turn)`}
+          maxAmount={perTurn}
+          player={player}
+          skipLabel="Cancel"
+          onConfirm={(reallocations) => {
+            setOpen(false);
+            dispatch({ type: 'USE_CAPTAIN_ABILITY', reallocations });
+          }}
+          onSkip={() => setOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -2243,6 +2653,11 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
     return storeClearHazard(hazardInstanceId);
   }, [isMyTurn, storeClearHazard]);
 
+  const buyFameCard = useCallback(() => {
+    if (!isMyTurn) return false;
+    return useGameStore.getState().dispatch({ type: 'BUY_FAME_CARD' });
+  }, [isMyTurn]);
+
   if (!gameState || !currentPlayer || !localPlayer) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -2281,6 +2696,12 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
         <TargetPlayerModal />
         <Draw3Keep1Modal />
         <MoveOtherPlayerModal />
+        <ReallocatePowerPendingModal />
+        <ChooseDiscardPileModal />
+        <GiveHazardUpToModal />
+        <BuyDestinationModal />
+        <ClearOwnHazardFreeModal />
+        <InstallChoiceModal />
         <ForceDiscardModal />
         <ChooseOpponentDiscardModal />
         <ChoosePowerLossModal />
@@ -2437,6 +2858,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                         <span className="text-engines text-xs">Moves</span>
                       </div>
                     )}
+                    <CaptainReallocateButton player={localPlayer} isMyTurn={isMyTurn} />
                   </div>
                 </div>
               </div>
@@ -2501,6 +2923,9 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                   onBuyAndInstall={buyAndInstall}
                   onViewCard={viewCard}
                   onRevealStack={revealMarketStack}
+                  fameMarket={gameState.fameMarket}
+                  fameMarketEnabled={gameState.fameMarketEnabled}
+                  onBuyFameCard={buyFameCard}
                   compact
                 />
               </div>
@@ -2611,6 +3036,9 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                 onBuyAndInstall={buyAndInstall}
                 onViewCard={viewCard}
                 onRevealStack={revealMarketStack}
+                fameMarket={gameState.fameMarket}
+                fameMarketEnabled={gameState.fameMarketEnabled}
+                onBuyFameCard={buyFameCard}
               />
             </ScaledSection>
           </div>
@@ -2771,6 +3199,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                       <span className="text-engines text-xs">Moves</span>
                     </div>
                   )}
+                  <CaptainReallocateButton player={localPlayer} isMyTurn={isMyTurn} />
                 </div>
               </div>
             </div>
@@ -2898,6 +3327,14 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
 
       {/* Move other player modal */}
       <MoveOtherPlayerModal />
+
+      {/* v4 pending modals */}
+      <ReallocatePowerPendingModal />
+      <ChooseDiscardPileModal />
+      <GiveHazardUpToModal />
+      <BuyDestinationModal />
+      <ClearOwnHazardFreeModal />
+      <InstallChoiceModal />
 
       {/* Interaction modals */}
       <ForceDiscardModal />

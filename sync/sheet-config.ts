@@ -80,6 +80,53 @@ export const SHEETS: Record<string, SheetDef> = {
     cacheFile: 'mission-zones.json',
     type: 'meta',
   },
+  // ─── v4 print tabs (current canon for card/captain content) ───
+  v4tier1: {
+    tabName: 'v4 Core Action Cards',
+    cacheFile: 'v4-tier1-core-action-cards.json',
+    type: 'action',
+    tier: 1,
+  },
+  v4tier2: {
+    tabName: 'v4 Tier 2 Market Cards',
+    cacheFile: 'v4-tier2-market-cards.json',
+    type: 'action',
+    tier: 2,
+  },
+  v4tier3: {
+    tabName: 'v4 Tier 3 Market Cards',
+    cacheFile: 'v4-tier3-market-cards.json',
+    type: 'action',
+    tier: 3,
+  },
+  v4captains: {
+    tabName: 'Captains v4',
+    cacheFile: 'v4-captains.json',
+    type: 'captain',
+  },
+  v3missionsNear: {
+    tabName: 'v3 Missions Near',
+    cacheFile: 'v3-missions-near.json',
+    type: 'mission',
+    zone: 'near',
+  },
+  v3missionsMid: {
+    tabName: 'v3 Missions Middle',
+    cacheFile: 'v3-missions-middle.json',
+    type: 'mission',
+    zone: 'mid',
+  },
+  v3missionsDeep: {
+    tabName: 'v3 Missions Deep',
+    cacheFile: 'v3-missions-deep.json',
+    type: 'mission',
+    zone: 'deep',
+  },
+  fameCards: {
+    tabName: 'Fame Cards',
+    cacheFile: 'fame-cards.json',
+    type: 'meta',
+  },
 };
 
 /**

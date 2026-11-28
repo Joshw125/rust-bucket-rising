@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import type { MarketStacks, MarketStackInfo, CardInstance, Player, SystemType, ActionCard } from '@shared/types';
+import type { MarketStacks, MarketStackInfo, CardInstance, Player, SystemType, ActionCard, FameMarket } from '@shared/types';
 import { CardStack, CardBack, Card } from './Card';
 import { SYSTEMS, SYSTEM_CONFIG, STATION_ICONS } from '@shared/data/constants';
 
@@ -22,6 +22,64 @@ export interface PyramidMarketProps {
   onViewCard?: (card: CardInstance) => void;
   onRevealStack?: (station: 1 | 3 | 5, stackIndex: number) => void;
   compact?: boolean; // Mobile-friendly smaller rendering
+  // v4 Fame market (variant): buyable Fame cards at stations 1/3/5
+  fameMarket?: FameMarket;
+  fameMarketEnabled?: boolean;
+  onBuyFameCard?: () => void;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Fame Card Panel (v4 variant) — shown when the current player is at a station
+// with Fame cards remaining
+// ─────────────────────────────────────────────────────────────────────────────
+
+function FameCardPanel({
+  fameMarket,
+  currentPlayer,
+  onBuyFameCard,
+  compact,
+}: {
+  fameMarket: FameMarket;
+  currentPlayer: Player;
+  onBuyFameCard?: () => void;
+  compact?: boolean;
+}) {
+  const station = currentPlayer.location;
+  if (station !== 1 && station !== 3 && station !== 5) return null;
+
+  const slot = fameMarket[station];
+  if (!slot || slot.remaining <= 0) return null;
+
+  const canAfford = currentPlayer.credits >= slot.card.cost;
+
+  return (
+    <div
+      className={clsx(
+        'flex items-center gap-2 rounded-lg bg-slate-950/80 border border-amber-500/40 shadow-lg',
+        compact ? 'px-2 py-1' : 'px-3 py-1.5',
+      )}
+    >
+      <span className="text-amber-400 text-lg">★</span>
+      <div className="flex flex-col min-w-0">
+        <span className="text-amber-300 text-xs font-bold truncate">{slot.card.title}</span>
+        <span className="text-slate-500 text-[10px]">
+          +{slot.card.fame} Fame • {slot.remaining} left
+        </span>
+      </div>
+      <button
+        className={clsx(
+          'ml-1 px-2 py-1 rounded text-xs font-bold whitespace-nowrap transition-all',
+          canAfford
+            ? 'bg-amber-500 hover:bg-amber-400 text-slate-900'
+            : 'bg-slate-700 text-slate-500 cursor-not-allowed',
+        )}
+        onClick={() => canAfford && onBuyFameCard?.()}
+        disabled={!canAfford}
+      >
+        Buy ${slot.card.cost}
+      </button>
+    </div>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -264,6 +322,10 @@ function MarketStackComponent({
   const isAction = topCard.type === 'action';
   const actionCard = isAction ? (topCard as ActionCard & { instanceId: string }) : null;
 
+  // TODO(v4): remote buying UI — with Market Insider installed
+  // (installData.buyFromAnyStation) the engine accepts BUY_CARD/BUY_AND_INSTALL
+  // with a `station` field from anywhere; the UI still requires standing at the
+  // station for now.
   const isAtStation = currentPlayer.location === station;
   const buyCost = isAction && revealed ? Math.max(0, actionCard!.cost - currentPlayer.buyDiscount) : 0;
   const canAfford = isAction && currentPlayer.credits >= buyCost;
@@ -523,6 +585,9 @@ export function PyramidMarket({
   onViewCard,
   onRevealStack,
   compact,
+  fameMarket,
+  fameMarketEnabled,
+  onBuyFameCard,
 }: PyramidMarketProps) {
   // State for stack browser modal
   const [browsingStack, setBrowsingStack] = useState<{
@@ -624,6 +689,16 @@ export function PyramidMarket({
         onRevealStack={(idx) => onRevealStack?.(1, idx)}
         compact={compact}
       />
+
+      {/* v4 Fame cards (variant) — hidden entirely when the toggle is off */}
+      {fameMarketEnabled && fameMarket && (
+        <FameCardPanel
+          fameMarket={fameMarket}
+          currentPlayer={currentPlayer}
+          onBuyFameCard={onBuyFameCard}
+          compact={compact}
+        />
+      )}
 
       {/* Stack Browser Modal */}
       {browsingStack && browsingStackInfo && (

@@ -25,7 +25,6 @@ import {
   VICTORY_THRESHOLD,
   HAND_SIZE,
   MAX_POWER,
-  STARTING_POWER,
   SYSTEMS,
   ZONE_MAP,
   SYSTEM_CONFIG,
@@ -77,28 +76,8 @@ export function createEmptyPowerState(): PowerState {
 }
 
 export function createStartingPowerState(captain: Captain): PowerState {
-  const base: PowerState = {
-    weapons: STARTING_POWER,
-    computers: STARTING_POWER,
-    engines: STARTING_POWER,
-    logistics: STARTING_POWER,
-  };
-
-  // Apply captain start bonuses
-  if (captain.ability.startBonus) {
-    for (const system of SYSTEMS) {
-      base[system] += captain.ability.startBonus[system] ?? 0;
-    }
-  }
-
-  // Apply captain start penalty (Ghost)
-  if (captain.ability.startPenalty) {
-    for (const system of SYSTEMS) {
-      base[system] = Math.max(0, base[system] - captain.ability.startPenalty);
-    }
-  }
-
-  return base;
+  // v4: each captain has an asymmetric starting array (sums to 5).
+  return { ...captain.startingArray };
 }
 
 export function createMaxPowerState(): PowerState {
@@ -110,12 +89,12 @@ export function createMaxPowerState(): PowerState {
   };
 }
 
-export function clampPower(power: PowerState): PowerState {
+export function clampPower(power: PowerState, max: PowerState = createMaxPowerState()): PowerState {
   return {
-    weapons: Math.min(MAX_POWER, Math.max(0, power.weapons)),
-    computers: Math.min(MAX_POWER, Math.max(0, power.computers)),
-    engines: Math.min(MAX_POWER, Math.max(0, power.engines)),
-    logistics: Math.min(MAX_POWER, Math.max(0, power.logistics)),
+    weapons: Math.min(max.weapons, Math.max(0, power.weapons)),
+    computers: Math.min(max.computers, Math.max(0, power.computers)),
+    engines: Math.min(max.engines, Math.max(0, power.engines)),
+    logistics: Math.min(max.logistics, Math.max(0, power.logistics)),
   };
 }
 
@@ -218,6 +197,16 @@ export function createPlayer(id: number, name: string, captain: Captain, isAI = 
 
     // Turn tracking for reveals
     revealedStacksThisTurn: { 1: false, 3: false, 5: false },
+
+    // v4 turn state
+    usedInstallAbilities: {},
+    usedCaptainReallocate: false,
+    captainRevealTriggersThisTurn: 0,
+    missionBonusPowerThisTurn: 0,
+    nextMissionDiscount: 0,
+    weaponsAsCreditsThisTurn: false,
+    hazardsClearedThisTurn: 0,
+    fameCardsBought: [],
   };
 }
 
@@ -374,7 +363,10 @@ export class GameEngine {
   private _pendingInstallPowerChoices: Array<{ cardTitle: string; powerAmount: number }> | null = null;
   private _pendingInstallInteractions: Array<{ type: string; cardTitle: string; data?: Record<string, unknown> }> | null = null;
 
-  constructor(players: Array<{ name: string; captain: Captain; isAI?: boolean }>) {
+  constructor(
+    players: Array<{ name: string; captain: Captain; isAI?: boolean }>,
+    options?: { fameMarket?: boolean },
+  ) {
     resetInstanceIdCounter();
 
     // Create players
@@ -399,6 +391,7 @@ export class GameEngine {
       missionPools: pools,
       marketStacks,
       fameMarket: setupFameMarket(),
+      fameMarketEnabled: options?.fameMarket ?? false,
       hazardDeck,
       pendingMissionReplacements: [],
       log: [],
@@ -539,6 +532,12 @@ export class GameEngine {
     this.stats?.onCardTrashed(player.id);
     this.log(`${player.name} trashed ${card.title}`, 'action');
 
+    // v4: Scrapper — when you trash a card: +1 credit
+    if (player.captain.ability.onTrashCredits) {
+      player.credits += player.captain.ability.onTrashCredits;
+      this.log(`  ${player.captain.name} ability: +${player.captain.ability.onTrashCredits} Credit`, 'reward');
+    }
+
     // Trophy passive: onTrash (Contraband Cleanup)
     this.checkTrophyPassives(player, 'onTrash');
 
@@ -565,7 +564,26 @@ export class GameEngine {
     player.installDiscount = 0;
     player.missionDiscount = 0;
     player.extraPlays = 0;
-    player.credits = 0; // Credits don't carry over between turns!
+
+    // v4 per-turn state
+    player.usedInstallAbilities = {};
+    player.usedCaptainReallocate = false;
+    player.captainRevealTriggersThisTurn = 0;
+    player.missionBonusPowerThisTurn = 0;
+    player.weaponsAsCreditsThisTurn = false;
+    player.hazardsClearedThisTurn = 0;
+
+    // Credits don't carry over between turns — except for the Tycoon (banks up to N).
+    const bank = player.captain.ability.creditBank;
+    if (bank && player.credits > 0) {
+      const kept = Math.min(player.credits, bank);
+      if (kept > 0 && kept < player.credits) {
+        this.log(`${player.name}'s Tycoon ability: banked ${kept} credit${kept > 1 ? 's' : ''}`, 'action');
+      }
+      player.credits = kept;
+    } else {
+      player.credits = 0;
+    }
 
     // Reset system ability usage tracking
     player.usedSystemAbilities = {
@@ -694,6 +712,21 @@ export class GameEngine {
     this._pendingInstallInteractions = [];
     this.applyInstallationEffects(player);
 
+    // Ranger: at turn start, if not at a station, +1⚡ (choice) and +1 credit
+    const offStation = player.captain.ability.offStationTurnStart;
+    if (offStation && ![1, 3, 5].includes(player.location)) {
+      if (offStation.credits) {
+        player.credits += offStation.credits;
+      }
+      if (offStation.powerChoice) {
+        this._pendingInstallPowerChoices.push({
+          cardTitle: `${player.captain.name} ability`,
+          powerAmount: offStation.powerChoice,
+        });
+      }
+      this.log(`${player.name}'s ${player.captain.name} ability: off-station +${offStation.powerChoice}⚡, +${offStation.credits} credit`, 'action');
+    }
+
     // If any installations need player power allocation, prompt for the first one
     // (applyInstallationEffects may have populated _pendingInstallPowerChoices)
     if (this._pendingInstallPowerChoices.length > 0) {
@@ -722,19 +755,6 @@ export class GameEngine {
     const player = this.getCurrentPlayer();
 
     // 2. Apply captain turn-start abilities
-    if (player.captain.ability.turnStart === 'credit') {
-      player.credits += 1;
-      this.log(`${player.name}'s Tycoon ability: +1 Credit`, 'action');
-    } else if (player.captain.ability.turnStart === 'powerToHighest') {
-      const highest = getHighestSystem(player.currentPower);
-      if (player.currentPower[highest] <= 2) {
-        player.currentPower[highest] = Math.min(MAX_POWER, player.currentPower[highest] + 1);
-        this.log(`${player.name}'s Veteran ability: +1 ${highest} power`, 'action');
-      } else {
-        this.log(`${player.name}'s Veteran ability: skipped (${highest} already at ${player.currentPower[highest]})`, 'info');
-      }
-    }
-
     // Navigator free move
     if (player.captain.ability.freeMove) {
       player.movesRemaining += player.captain.ability.freeMove;
@@ -760,12 +780,6 @@ export class GameEngine {
 
         // Apply immediate hazard effects (e.g., Static Overload: -1⚡ from a system)
         this.applyHazardRevealEffect(player, hazardCard);
-
-        // Ghost captain ability: draw a card and gain a credit when revealing hazard
-        if (player.captain.ability.trigger === 'onDrawHazard') {
-          this.drawCards(player, 1);
-          this.log(`${player.name}'s Ghost ability: +1 card`, 'action');
-        }
       }
     }
 
@@ -820,6 +834,16 @@ export class GameEngine {
           }
         }
         break;
+      }
+
+      case 'installChoice': {
+        // v4 Efficient Routing: pick one of the install's effects this turn
+        this.state.pendingAction = {
+          type: 'installChoice',
+          playerId: player.id,
+          data: { cardTitle: next.cardTitle },
+        };
+        return true;
       }
     }
 
@@ -911,7 +935,7 @@ export class GameEngine {
       if (data.power) {
         for (const sys of SYSTEMS) {
           if (data.power[sys]) {
-            player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + data.power[sys]!);
+            player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + data.power[sys]!);
             effects.push(`+${data.power[sys]}⚡ ${sys}`);
           }
         }
@@ -996,6 +1020,22 @@ export class GameEngine {
         }
       }
 
+      // v4: Efficient Routing install — choose one effect each turn
+      if (data.installChoice && data.installChoice.length > 0) {
+        if (!this._pendingInstallInteractions) this._pendingInstallInteractions = [];
+        this._pendingInstallInteractions.push({
+          type: 'installChoice',
+          cardTitle: card.title,
+        });
+        effects.push(`choose effect`);
+      }
+
+      // v4: Interceptor Mode install — arm the "+N⚡ if you complete a mission this turn" bonus
+      if (data.powerOnMissionThisTurn) {
+        player.missionBonusPowerThisTurn += data.powerOnMissionThisTurn;
+        effects.push(`+${data.powerOnMissionThisTurn}⚡ on mission this turn`);
+      }
+
       // Log all effects from this installation
       if (effects.length > 0) {
         this.log(`${card.title} (installed): ${effects.join(', ')}`, 'reward');
@@ -1014,6 +1054,29 @@ export class GameEngine {
       if (data.credits && !data.conditionalCredits && !data.passive) {
         player.credits += data.credits;
         effects.push(`+${data.credits} Credit${data.credits > 1 ? 's' : ''}`);
+      }
+
+      // v4: Gear with per-turn power of the player's choice (Signal Boost,
+      // Forbidden Artifact, Quantum Proxy Hack, Asteroid Siege, Deep Void Courier)
+      if (data.powerChoice) {
+        if (!this._pendingInstallPowerChoices) {
+          this._pendingInstallPowerChoices = [];
+        }
+        this._pendingInstallPowerChoices.push({
+          cardTitle: gearInstall.title,
+          powerAmount: data.powerChoice,
+        });
+        effects.push(`+${data.powerChoice}⚡ (choose)`);
+      }
+
+      // v4: Adaptive Drone — +N⚡ to the lowest system (auto)
+      if (data.turnStartLowestPower) {
+        let lowest: SystemType = 'weapons';
+        for (const sys of SYSTEMS) {
+          if (player.currentPower[sys] < player.currentPower[lowest]) lowest = sys;
+        }
+        player.currentPower[lowest] = Math.min(player.maxPower[lowest], player.currentPower[lowest] + data.turnStartLowestPower);
+        effects.push(`+${data.turnStartLowestPower}⚡ ${lowest} (lowest)`);
       }
 
       // Conditional power based on game state
@@ -1047,7 +1110,7 @@ export class GameEngine {
         }
 
         if (triggered) {
-          player.currentPower[system] = Math.min(MAX_POWER, player.currentPower[system] + data.conditionalPower.amount);
+          player.currentPower[system] = Math.min(player.maxPower[system], player.currentPower[system] + data.conditionalPower.amount);
           effects.push(`+${data.conditionalPower.amount}⚡ (${trigger})`);
         }
       }
@@ -1095,7 +1158,7 @@ export class GameEngine {
       this.checkTrophyPassives(player, 'ifAlone');
     }
 
-    player.currentPower = clampPower(player.currentPower);
+    player.currentPower = clampPower(player.currentPower, player.maxPower);
   }
 
   endTurn(): void {
@@ -1116,15 +1179,15 @@ export class GameEngine {
       }
     }
 
-    // Apply end-game mission penalties (e.g., Forbidden Artifact: -1 Fame)
+    // Apply end-game gear penalties (Forbidden Artifact: -2 Fame if STILL INSTALLED).
+    // Escaping the curse means overwriting the gear slot with another gear reward.
     for (const player of this.state.players) {
-      for (const mission of player.completedMissions) {
-        if (mission.rewardData.endGamePenalty) {
-          const penalty = mission.rewardData.endGamePenalty;
-          if (penalty.fame) {
-            player.fame = Math.max(0, player.fame + penalty.fame);
-            this.log(`${player.name} loses ${Math.abs(penalty.fame)} Fame from ${mission.title}`, 'hazard');
-          }
+      for (const system of SYSTEMS) {
+        const gear = player.gearInstallations[system];
+        if (gear?.rewardData.endGamePenalty?.fame) {
+          const penalty = gear.rewardData.endGamePenalty.fame;
+          player.fame = Math.max(0, player.fame + penalty);
+          this.log(`${player.name} loses ${Math.abs(penalty)} Fame from ${gear.title} (still installed)`, 'hazard');
         }
       }
     }
@@ -1181,7 +1244,158 @@ export class GameEngine {
   addPower(player: Player, amount: Partial<PowerState>): void {
     for (const system of SYSTEMS) {
       const add = amount[system] ?? 0;
-      player.currentPower[system] = Math.min(MAX_POWER, player.currentPower[system] + add);
+      player.currentPower[system] = Math.min(player.maxPower[system], player.currentPower[system] + add);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // v4 Helpers
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /** Recompute a player's max power (6 + any installed maxPowerBonus, e.g. Overdrive Governor) and clamp. */
+  private recalcMaxPower(player: Player): void {
+    let bonus = 0;
+    for (const sys of SYSTEMS) {
+      const install = player.installations[sys];
+      if (install && install.type === 'action') {
+        const data = (install as ActionCard & { instanceId: string }).installData;
+        if (data?.maxPowerBonus) bonus += data.maxPowerBonus;
+      }
+    }
+    for (const sys of SYSTEMS) {
+      player.maxPower[sys] = MAX_POWER + bonus;
+      if (player.currentPower[sys] > player.maxPower[sys]) {
+        player.currentPower[sys] = player.maxPower[sys];
+      }
+    }
+  }
+
+  /**
+   * Grant "+N⚡ (your choice)" from a triggered ability without a UI prompt:
+   * auto-allocates to the highest system that still has headroom.
+   * (Simplification of the physical "player's choice" — see holistic-review notes.)
+   */
+  private gainChoicePower(player: Player, amount: number, label: string): void {
+    let remaining = amount;
+    while (remaining > 0) {
+      let best: SystemType | null = null;
+      for (const sys of SYSTEMS) {
+        if (player.currentPower[sys] >= player.maxPower[sys]) continue;
+        if (best === null || player.currentPower[sys] > player.currentPower[best]) best = sys;
+      }
+      if (best === null) break; // every system at cap
+      player.currentPower[best] += 1;
+      remaining -= 1;
+    }
+    const granted = amount - remaining;
+    if (granted > 0) {
+      this.log(`  ${label}: +${granted}⚡`, 'reward');
+    }
+  }
+
+  /** True if any of the player's installed cards sets the given boolean installData flag. */
+  private hasInstallFlag(
+    player: Player,
+    flag: 'buysToHand' | 'mayBuyToTopOfDeck' | 'buyFromAnyStation' | 'completeAdjacentMissions' | 'peekAdjacentMissions' | 'hazardTargetAnywhere',
+  ): boolean {
+    return SYSTEMS.some(sys => {
+      const install = player.installations[sys];
+      if (!install || install.type !== 'action') return false;
+      return !!(install as ActionCard & { instanceId: string }).installData?.[flag];
+    });
+  }
+
+  /** Sum of a numeric installData field across the player's installed cards. */
+  private sumInstallField(player: Player, field: 'weaponsAbilityDiscount'): number {
+    let total = 0;
+    for (const sys of SYSTEMS) {
+      const install = player.installations[sys];
+      if (install && install.type === 'action') {
+        const v = (install as ActionCard & { instanceId: string }).installData?.[field];
+        if (typeof v === 'number') total += v;
+      }
+    }
+    return total;
+  }
+
+  /** True if an ability upgrade (tuning chip install, trophy, or gear) doubles this system ability. */
+  private hasAbilityUpgrade(player: Player, system: SystemType, abilityIndex: number): boolean {
+    for (const sys of SYSTEMS) {
+      const install = player.installations[sys];
+      if (install && install.type === 'action') {
+        const up = (install as ActionCard & { instanceId: string }).installData?.abilityUpgrade;
+        if (up && up.system === system && up.abilityIndex === abilityIndex) return true;
+      }
+      const gear = player.gearInstallations[sys];
+      if (gear?.rewardData.abilityUpgrade) {
+        const up = gear.rewardData.abilityUpgrade;
+        if (up.system === system && up.abilityIndex === abilityIndex) return true;
+      }
+    }
+    for (const trophy of player.trophies) {
+      const up = trophy.rewardData.abilityUpgrade;
+      if (up && up.system === system && up.abilityIndex === abilityIndex) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Fire event-driven install triggers on the player's installed cards:
+   * conditionalPower / conditionalCredits / conditionalMoves with a matching
+   * trigger, plus Detonator Relay's next-mission discount on 'onGiveHazard'
+   * and Salvage Rig's power on 'onClearHazard'.
+   * `excludeInstanceId` skips the card that caused the event (Synced Loop
+   * only pays for installing ANOTHER card).
+   */
+  private fireInstallTriggers(player: Player, trigger: string, excludeInstanceId?: string): void {
+    for (const sys of SYSTEMS) {
+      const install = player.installations[sys];
+      if (!install || install.type !== 'action') continue;
+      if (excludeInstanceId && install.instanceId === excludeInstanceId) continue;
+      const data = (install as ActionCard & { instanceId: string }).installData;
+      if (!data) continue;
+
+      if (data.conditionalPower && data.conditionalPower.trigger === trigger) {
+        this.gainChoicePower(player, data.conditionalPower.amount, `${install.title} install`);
+      }
+      if (data.conditionalCredits && data.conditionalCredits.trigger === trigger) {
+        player.credits += data.conditionalCredits.amount;
+        this.log(`  ${install.title} install: +${data.conditionalCredits.amount} Credit${data.conditionalCredits.amount > 1 ? 's' : ''}`, 'reward');
+      }
+      if (data.conditionalMoves && data.conditionalMoves.trigger === trigger) {
+        player.movesRemaining += data.conditionalMoves.amount;
+        this.log(`  ${install.title} install: +${data.conditionalMoves.amount} move`, 'reward');
+      }
+      if (trigger === 'onGiveHazard' && data.nextMissionDiscountOnGiveHazard) {
+        player.nextMissionDiscount = Math.max(player.nextMissionDiscount, data.nextMissionDiscountOnGiveHazard);
+        this.log(`  ${install.title} install: next mission -${data.nextMissionDiscountOnGiveHazard}⚡`, 'reward');
+      }
+      if (trigger === 'onClearHazard' && data.onClearHazardPower) {
+        this.gainChoicePower(player, data.onClearHazardPower, `${install.title} install`);
+      }
+      if (trigger === 'onMoveOntoStation' && data.onMoveOntoStationCredits) {
+        player.credits += data.onMoveOntoStationCredits;
+        this.log(`  ${install.title} install: +${data.onMoveOntoStationCredits} Credit${data.onMoveOntoStationCredits > 1 ? 's' : ''}`, 'reward');
+      }
+    }
+  }
+
+  /** Fire event-driven gear passives (e.g. Asteroid Siege's +1⚡ on receiving a hazard). */
+  private fireGearPassives(player: Player, trigger: string): void {
+    for (const sys of SYSTEMS) {
+      const gear = player.gearInstallations[sys];
+      if (!gear) continue;
+      const passive = gear.rewardData.passive;
+      if (passive && passive.trigger === trigger) {
+        if (passive.power) {
+          player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + passive.power);
+          this.log(`  ${gear.title} (gear): +${passive.power}⚡ ${sys}`, 'reward');
+        }
+        if (passive.credits) {
+          player.credits += passive.credits;
+          this.log(`  ${gear.title} (gear): +${passive.credits} Credit${passive.credits > 1 ? 's' : ''}`, 'reward');
+        }
+      }
     }
   }
 
@@ -1208,18 +1422,41 @@ export class GameEngine {
     this.log(`${player.name} moved to location ${player.location}`, 'action');
 
     // Reveal mission at this location if it's face-down
-    this.revealMissionAtLocation(player.location);
+    this.revealMissionAtLocation(player.location, player);
+
+    // v4: moving onto a station fires Auto-Dock installs and Fleet Arbitration trophies
+    if ([1, 3, 5].includes(player.location)) {
+      this.fireInstallTriggers(player, 'onMoveOntoStation');
+      this.checkTrophyPassives(player, 'onMoveOntoStation');
+      this.fireGearPassives(player, 'onMoveOntoStation');
+    }
 
     return true;
   }
 
-  private revealMissionAtLocation(location: number): void {
+  private revealMissionAtLocation(location: number, revealer?: Player): void {
     const trackMission = this.state.trackMissions[location];
     if (trackMission && !trackMission.revealed) {
       trackMission.revealed = true;
       // Mark that info has been revealed - can't restart/undo anymore
       this.state.hasRevealedInfo = true;
       this.log(`Mission revealed at location ${location}: "${trackMission.mission.title}"`, 'info');
+
+      // Wanderer: when YOU reveal a face-down mission (on your own turn),
+      // +2⚡ and +1 card, max twice per turn.
+      if (revealer && revealer.id === this.getCurrentPlayer().id) {
+        const reveal = revealer.captain.ability.onRevealMission;
+        if (reveal && revealer.captainRevealTriggersThisTurn < reveal.maxPerTurn) {
+          revealer.captainRevealTriggersThisTurn++;
+          if (reveal.power) {
+            this.gainChoicePower(revealer, reveal.power, `${revealer.captain.name} ability`);
+          }
+          if (reveal.draw) {
+            this.drawCards(revealer, reveal.draw);
+            this.log(`  ${revealer.captain.name} ability: +${reveal.draw} card`, 'reward');
+          }
+        }
+      }
     }
   }
 
@@ -1390,7 +1627,7 @@ export class GameEngine {
       }
       if (triggered) {
         const sys = getHighestSystem(player.currentPower);
-        player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + amount);
+        player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + amount);
         this.log(`  +${amount}⚡ to ${sys} (${trigger})`, 'reward');
       }
     }
@@ -1424,6 +1661,28 @@ export class GameEngine {
     // Extra plays
     if (effectData.extraPlay) {
       player.extraPlays += effectData.extraPlay;
+    }
+
+    // ── v4 play effects (non-pending) ───────────────────────────────────────
+
+    // Intimidation: spend Weapons ⚡ as credits when buying this turn
+    if (effectData.weaponsAsCreditsThisTurn) {
+      player.weaponsAsCreditsThisTurn = true;
+      this.log(`  Weapons ⚡ may be spent as credits this turn`, 'reward');
+    }
+
+    // Interceptor Mode: arm "+N⚡ if you complete a mission this turn"
+    if (effectData.powerOnMissionThisTurn) {
+      player.missionBonusPowerThisTurn += effectData.powerOnMissionThisTurn;
+      this.log(`  +${effectData.powerOnMissionThisTurn}⚡ if you complete a mission this turn`, 'reward');
+    }
+
+    // Scorch Protocol v4: +N Fame if you cleared a hazard this turn
+    if (effectData.fameIfClearedHazard) {
+      if (player.hazardsClearedThisTurn > 0) {
+        player.fame += effectData.fameIfClearedHazard;
+        this.log(`  +${effectData.fameIfClearedHazard} Fame (cleared a hazard this turn)`, 'reward');
+      }
     }
 
     // One-time use: trash the card after playing (remove from played pile
@@ -1462,7 +1721,7 @@ export class GameEngine {
       if (bonus > 0) {
         // Add to highest-power system
         const targetSys = getHighestSystem(player.currentPower);
-        player.currentPower[targetSys] = Math.min(MAX_POWER, player.currentPower[targetSys] + bonus);
+        player.currentPower[targetSys] = Math.min(player.maxPower[targetSys], player.currentPower[targetSys] + bonus);
         this.log(`  +${bonus}⚡ to ${targetSys} (${installCount} installations)`, 'reward');
       }
     }
@@ -1527,7 +1786,7 @@ export class GameEngine {
       if (effectData.powerPerHazard && hazardsGiven > 0) {
         const bonus = effectData.powerPerHazard * hazardsGiven;
         const targetSys = getHighestSystem(player.currentPower);
-        player.currentPower[targetSys] = Math.min(MAX_POWER, player.currentPower[targetSys] + bonus);
+        player.currentPower[targetSys] = Math.min(player.maxPower[targetSys], player.currentPower[targetSys] + bonus);
         this.log(`  +${bonus}⚡ to ${targetSys} (${hazardsGiven} hazards given)`, 'reward');
       }
     }
@@ -1665,6 +1924,92 @@ export class GameEngine {
         });
       }
     }
+
+    // ── v4 play effects (pending-setting) ───────────────────────────────────
+
+    // Remote Uplink: reallocate up to N⚡ among your systems
+    if (effectData.reallocate) {
+      if (getTotalPower(player.currentPower) > 0) {
+        this.state.pendingAction = {
+          type: 'reallocatePower',
+          playerId: player.id,
+          data: { amount: effectData.reallocate, cardTitle: card.title },
+        };
+      }
+    }
+
+    // Chain Reaction: give a hazard to up to N different opponents, +M⚡ each
+    if (effectData.giveHazardUpTo) {
+      const validTargets = this.state.players.filter(p => p.id !== player.id);
+      if (validTargets.length > 0 && this.state.hazardDeck.length > 0) {
+        this.state.pendingAction = {
+          type: 'giveHazardUpTo',
+          playerId: player.id,
+          data: {
+            cardTitle: card.title,
+            remaining: Math.min(effectData.giveHazardUpTo.count, validTargets.length),
+            alreadyTargeted: [],
+            powerPerHazard: effectData.giveHazardUpTo.powerPerHazard,
+            targetPlayerIds: validTargets.map(p => p.id),
+          },
+        };
+      }
+    }
+
+    // Echo Engine v4: play a COPY of the top card of any player's discard pile
+    if (effectData.playFromAnyDiscard) {
+      const validIds = this.state.players
+        .filter(p => p.discard.length > 0 && p.discard[p.discard.length - 1].type !== 'hazard')
+        .map(p => p.id);
+      if (validIds.length > 0) {
+        this.state.pendingAction = {
+          type: 'chooseDiscardPile',
+          playerId: player.id,
+          data: { cardTitle: card.title, targetPlayerIds: validIds },
+        };
+      } else {
+        this.log(`  No playable card on top of any discard pile`, 'info');
+      }
+    }
+
+    // Salvage Rig: clear one of your hazards for free
+    if (effectData.clearOwnHazardFree) {
+      const hazardsInHand = player.hand.filter(c => c.type === 'hazard');
+      if (hazardsInHand.length > 0) {
+        this.state.pendingAction = {
+          type: 'clearOwnHazardFree',
+          playerId: player.id,
+          data: { cardTitle: card.title, hazards: hazardsInHand },
+        };
+      } else {
+        this.log(`  No hazards in hand to clear`, 'info');
+      }
+    }
+
+    // Repulsor Blast: push a player at your location 1 space (you choose direction)
+    if (effectData.pushPlayer) {
+      const targets = this.getInteractionTargets(player, 'playerAtLocation');
+      if (targets.length > 0) {
+        this.startInteraction(player, targets, 'pushPlayer', card.title, {
+          amount: effectData.pushPlayer.distance,
+        });
+      } else {
+        this.log(`  No players at your location to push`, 'info');
+      }
+    }
+
+    // Siphon Array: steal 1⚡ from a player at your location (you choose their system)
+    if (effectData.stealPower) {
+      const targets = this.getInteractionTargets(player, effectData.stealPower.target)
+        .filter(t => SYSTEMS.some(s => t.currentPower[s] > 0));
+      if (targets.length > 0) {
+        this.startInteraction(player, targets, 'stealPower', card.title, {
+          amount: effectData.stealPower.amount,
+        });
+      } else {
+        this.log(`  No players with power at your location`, 'info');
+      }
+    }
   }
 
   // Get valid interaction targets based on target type
@@ -1760,6 +2105,36 @@ export class GameEngine {
         this.state.pendingAction = null; // No further action needed
         break;
 
+      case 'pushPlayer':
+        // v4 Repulsor Blast: the active player chooses the push direction
+        this.state.pendingAction = {
+          type: 'moveOtherPlayer',
+          playerId: player.id,
+          data: {
+            cardTitle,
+            amount: extra?.amount ?? 1,
+            targetPlayerIds: [target.id],
+            interactionType: 'push',
+          },
+        };
+        break;
+
+      case 'stealPower':
+        // v4 Siphon Array: the active player chooses WHICH of the target's systems to drain;
+        // the stolen power lands in the active player's same system.
+        this.state.pendingAction = {
+          type: 'choosePowerLoss',
+          playerId: player.id,
+          data: {
+            amount: extra?.amount ?? 1,
+            targetPlayerId: target.id,
+            originPlayerId: player.id,
+            interactionType: 'steal',
+            cardTitle,
+          },
+        };
+        break;
+
       case 'forceUninstall':
         this.state.pendingAction = {
           type: 'forceUninstall',
@@ -1804,31 +2179,76 @@ export class GameEngine {
   // Hazards
   // ─────────────────────────────────────────────────────────────────────────
 
+  /**
+   * v4: Discount Countermeasures install — reaction: discard a card to BLOCK
+   * an incoming hazard, then +1 card and +1⚡. Auto-resolved: blocks whenever
+   * the receiver has it installed and holds a non-hazard card (discards the
+   * cheapest card). Returns true if the hazard was blocked.
+   */
+  private tryBlockHazard(toPlayer: Player): boolean {
+    for (const sys of SYSTEMS) {
+      const install = toPlayer.installations[sys];
+      if (!install || install.type !== 'action') continue;
+      const reaction = (install as ActionCard & { instanceId: string }).installData?.reactionBlockHazard;
+      if (!reaction) continue;
+
+      const discardable = toPlayer.hand
+        .filter(c => c.type !== 'hazard')
+        .sort((a, b) => ((a as ActionCard).cost ?? 0) - ((b as ActionCard).cost ?? 0));
+      if (discardable.length < reaction.discardCost) continue;
+
+      for (let i = 0; i < reaction.discardCost; i++) {
+        this.discardCard(toPlayer, discardable[i].instanceId);
+        this.log(`${toPlayer.name} discards ${discardable[i].title} — ${install.title} blocks the hazard!`, 'action');
+      }
+      if (reaction.draw) {
+        this.drawCards(toPlayer, reaction.draw);
+      }
+      if (reaction.powerChoice) {
+        this.gainChoicePower(toPlayer, reaction.powerChoice, `${install.title} reaction`);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /** Everything that fires when a hazard is successfully given (any source). */
+  private fireGiveHazardTriggers(fromPlayer: Player, toPlayer: Player): void {
+    // v4 captain triggers
+    if (fromPlayer.captain.ability.onGiveHazardPower) {
+      this.gainChoicePower(fromPlayer, fromPlayer.captain.ability.onGiveHazardPower, `${fromPlayer.captain.name} ability`);
+    }
+    if (fromPlayer.captain.ability.pirate) {
+      fromPlayer.fame += 2;
+      this.log(`${fromPlayer.name}'s Pirate ability: +2 Fame`, 'reward');
+    }
+
+    // Trophy passive: onGiveHazard (e.g. Warlord's Convoy)
+    this.checkTrophyPassives(fromPlayer, 'onGiveHazard');
+
+    // Install triggers: Scrap Shot (+1⚡), Mag-Leash (+1 move), Detonator Relay (next mission -1⚡)
+    this.fireInstallTriggers(fromPlayer, 'onGiveHazard');
+
+    // Receiver's gear passives (Asteroid Siege: +1⚡ when receiving a hazard)
+    this.fireGearPassives(toPlayer, 'onReceiveHazard');
+
+    // Chain Reaction install: +N⚡ per hazard given
+    for (const sys of SYSTEMS) {
+      const install = fromPlayer.installations[sys];
+      if (install && install.type === 'action') {
+        const installData = (install as ActionCard & { instanceId: string }).installData;
+        if (installData?.powerPerHazardGiven) {
+          this.gainChoicePower(fromPlayer, installData.powerPerHazardGiven, `${install.title} install`);
+        }
+      }
+    }
+  }
+
   giveHazard(fromPlayer: Player, toPlayer: Player): boolean {
     if (this.state.hazardDeck.length === 0) return false;
 
-    // Check target's hand for reaction cards before giving hazard
-    const reactionCards = toPlayer.hand.filter(c => {
-      if (c.type !== 'action') return false;
-      const ac = c as ActionCard & { instanceId: string };
-      return ac.reaction?.trigger === 'onReceiveHazard';
-    });
-    if (reactionCards.length > 0) {
-      for (const rc of reactionCards) {
-        const reaction = (rc as ActionCard & { instanceId: string }).reaction!;
-        if (reaction.bonus) {
-          if (reaction.bonus.power) {
-            this.addPower(toPlayer, reaction.bonus.power);
-          }
-          if (reaction.bonus.credits) {
-            toPlayer.credits += reaction.bonus.credits;
-          }
-          if (reaction.bonus.draw) {
-            this.drawCards(toPlayer, reaction.bonus.draw);
-          }
-          this.log(`${toPlayer.name}'s ${rc.title} reacts to hazard!`, 'action');
-        }
-      }
+    if (this.tryBlockHazard(toPlayer)) {
+      return false; // hazard blocked — stays in the deck
     }
 
     const hazard = this.state.hazardDeck.pop()!;
@@ -1839,28 +2259,37 @@ export class GameEngine {
     this.stats?.onHazardGiven(fromPlayer.id, toPlayer.id);
     this.log(`${fromPlayer.name} gave ${toPlayer.name} a hazard: ${hazard.title}`, 'hazard');
 
-    // Mercenary captain ability
-    if (fromPlayer.captain.ability.trigger === 'onGiveHazard') {
-      fromPlayer.credits += 1;
-      this.log(`${fromPlayer.name}'s Mercenary ability: +1 Credit`, 'action');
+    this.fireGiveHazardTriggers(fromPlayer, toPlayer);
+
+    return true;
+  }
+
+  /**
+   * v4 Weapons 3⚡ ability (printed on the ship mats): give a hazard FROM YOUR
+   * HAND to any player. The hazard moves from the giver's hand to the
+   * receiver's discard; all on-give triggers fire. A blocked pass leaves the
+   * hazard in the giver's hand (and the power stays spent).
+   */
+  passHazardFromHand(fromPlayer: Player, toPlayer: Player, hazardInstanceId?: string): boolean {
+    const idx = hazardInstanceId
+      ? fromPlayer.hand.findIndex(c => c.instanceId === hazardInstanceId && c.type === 'hazard')
+      : fromPlayer.hand.findIndex(c => c.type === 'hazard');
+    if (idx < 0) return false;
+
+    if (this.tryBlockHazard(toPlayer)) {
+      return false; // blocked — the hazard stays in the giver's hand
     }
 
-    // Trophy passive: onGiveHazard
-    this.checkTrophyPassives(fromPlayer, 'onGiveHazard');
+    const [hazard] = fromPlayer.hand.splice(idx, 1);
+    fromPlayer.hazardsInDeck = Math.max(0, fromPlayer.hazardsInDeck - 1);
+    toPlayer.discard.push(hazard);
+    toPlayer.hazardsInDeck++;
+    fromPlayer.hazardsGivenThisTurn++;
 
-    // Chain Reaction install: +N⚡ per hazard given
-    for (const sys of SYSTEMS) {
-      const install = fromPlayer.installations[sys];
-      if (install && install.type === 'action') {
-        const installData = (install as ActionCard & { instanceId: string }).installData;
-        if (installData?.powerPerHazardGiven) {
-          const bonus = installData.powerPerHazardGiven;
-          const targetSys = getHighestSystem(fromPlayer.currentPower);
-          fromPlayer.currentPower[targetSys] = Math.min(MAX_POWER, fromPlayer.currentPower[targetSys] + bonus);
-          this.log(`  ${install.title} install: +${bonus}⚡ to ${targetSys}`, 'reward');
-        }
-      }
-    }
+    this.stats?.onHazardGiven(fromPlayer.id, toPlayer.id);
+    this.log(`${fromPlayer.name} passes ${hazard.title} from hand to ${toPlayer.name}`, 'hazard');
+
+    this.fireGiveHazardTriggers(fromPlayer, toPlayer);
 
     return true;
   }
@@ -1893,7 +2322,7 @@ export class GameEngine {
       if (passive && passive.trigger === trigger) {
         if (passive.power) {
           const sys = getHighestSystem(player.currentPower);
-          player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + passive.power);
+          player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + passive.power);
           this.log(`  ${trophy.title} trophy: +${passive.power}⚡ to ${sys}`, 'reward');
         }
         if (passive.credits) {
@@ -1908,7 +2337,7 @@ export class GameEngine {
       // Arbitration uses conditionalCredits atStation.)
       if (data.conditionalPower && matchesTrigger(data.conditionalPower.trigger, trigger, player)) {
         const sys = getHighestSystem(player.currentPower);
-        player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + data.conditionalPower.amount);
+        player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + data.conditionalPower.amount);
         this.log(`  ${trophy.title} trophy: +${data.conditionalPower.amount}⚡ to ${sys}`, 'reward');
       }
       if (data.conditionalCredits && matchesTrigger(data.conditionalCredits.trigger, trigger, player)) {
@@ -2037,8 +2466,22 @@ export class GameEngine {
     }
 
     player.hazardsInDeck--;
+    player.hazardsClearedThisTurn++;
     this.stats?.onHazardCleared(player.id);
     this.log(`${player.name} cleared ${hazard.title}`, 'action');
+
+    // v4: Daredevil — when you clear a hazard: +1⚡ and +1 credit
+    const onClear = player.captain.ability.onClearHazard;
+    if (onClear) {
+      if (onClear.powerChoice) this.gainChoicePower(player, onClear.powerChoice, `${player.captain.name} ability`);
+      if (onClear.credits) {
+        player.credits += onClear.credits;
+        this.log(`  ${player.captain.name} ability: +${onClear.credits} Credit`, 'reward');
+      }
+    }
+
+    // v4: Salvage Rig install — when you clear a hazard: +1⚡
+    this.fireInstallTriggers(player, 'onClearHazard');
 
     // Pass on clear
     if (hazardCard.passOnClear) {
@@ -2079,34 +2522,36 @@ export class GameEngine {
     return result;
   }
 
-  // Check if player can reveal a stack this turn (one per tier per turn)
+  // v4 market rule: "Once per turn at a station, you may look through ONE stack —
+  // it stays open afterward." One browse per turn TOTAL, in person only.
   canRevealMarketStack(player: Player, station: 1 | 3 | 5, stackIndex: number): boolean {
     const stackInfo = this.state.marketStacks[station][stackIndex];
     // Can't reveal if already revealed
     if (!stackInfo || stackInfo.revealed) return false;
     // T1 is always revealed, so this shouldn't apply
     if (station === 1) return true;
-    // Can only reveal one stack per tier per turn
-    return player.revealedStacksThisTurn[station] === false;
+    // Browsing requires being at the station (Market Insider only remote-buys from OPEN stacks)
+    if (player.location !== station) return false;
+    // Only one stack browsed per turn, across all stations
+    return ([1, 3, 5] as const).every(s => player.revealedStacksThisTurn[s] === false);
   }
 
-  // Reveal a market stack when a player browses it
+  // Reveal a market stack when a player browses it (it stays open for everyone, permanently)
   revealMarketStack(station: 1 | 3 | 5, stackIndex: number): boolean {
     const player = this.getCurrentPlayer();
     const stackInfo = this.state.marketStacks[station][stackIndex];
 
     if (!stackInfo || stackInfo.revealed) return false;
 
-    // Check tier reveal limit for T2/T3
-    if (station !== 1 && player.revealedStacksThisTurn[station] !== false) {
-      this.log(`Cannot reveal another Tier ${station === 3 ? 2 : 3} stack this turn`, 'info');
+    if (!this.canRevealMarketStack(player, station, stackIndex)) {
+      this.log(`Cannot look through another stack this turn`, 'info');
       return false;
     }
 
     stackInfo.revealed = true;
     this.state.hasRevealedInfo = true;
 
-    // Mark which stack was revealed at this tier this turn
+    // Mark the one browse this turn
     if (station !== 1) {
       player.revealedStacksThisTurn[station] = stackIndex;
     }
@@ -2115,9 +2560,99 @@ export class GameEngine {
     return true;
   }
 
+  /**
+   * v4: credits available for buying, including Intimidation's Weapons-power-as-credits
+   * (this turn only) and the Pirate's hazards-from-hand-as-credits.
+   */
+  effectiveCredits(player: Player): number {
+    let total = player.credits;
+    if (player.weaponsAsCreditsThisTurn) {
+      total += player.currentPower.weapons;
+    }
+    if (player.captain.ability.pirate) {
+      total += player.hand.filter(c => c.type === 'hazard').length;
+    }
+    return total;
+  }
+
+  /**
+   * Pay a buy cost: Pirate hazards first (they're a liability — returned to the
+   * hazard deck), then credits, then Weapons power (Intimidation).
+   */
+  private payBuyCost(player: Player, cost: number): boolean {
+    if (this.effectiveCredits(player) < cost) return false;
+    let remaining = cost;
+
+    if (player.captain.ability.pirate) {
+      while (remaining > 0) {
+        const idx = player.hand.findIndex(c => c.type === 'hazard');
+        if (idx < 0) break;
+        const [hz] = player.hand.splice(idx, 1);
+        player.hazardsInDeck = Math.max(0, player.hazardsInDeck - 1);
+        this.state.hazardDeck.unshift(hz);
+        remaining--;
+        this.log(`  ${player.name} spends ${hz.title} as a credit (returned to hazard deck)`, 'action');
+      }
+    }
+
+    const fromCredits = Math.min(player.credits, remaining);
+    player.credits -= fromCredits;
+    remaining -= fromCredits;
+    if (fromCredits > 0) this.stats?.onCreditSpent(player.id, fromCredits);
+
+    if (remaining > 0 && player.weaponsAsCreditsThisTurn) {
+      const fromWeapons = Math.min(player.currentPower.weapons, remaining);
+      player.currentPower.weapons -= fromWeapons;
+      remaining -= fromWeapons;
+      if (fromWeapons > 0) {
+        this.stats?.onPowerSpent(player.id, fromWeapons);
+        this.log(`  ${player.name} spends ${fromWeapons}⚡ Weapons as credits (Intimidation)`, 'action');
+      }
+    }
+
+    return remaining === 0;
+  }
+
+  /**
+   * Deliver a bought card: discard by default; Refit Contract sends it to hand;
+   * Express Lane offers top-of-deck as a choice.
+   */
+  private deliverBoughtCard(player: Player, card: CardInstance): void {
+    const toHand = this.hasInstallFlag(player, 'buysToHand');
+    const mayTop = this.hasInstallFlag(player, 'mayBuyToTopOfDeck');
+
+    if (mayTop) {
+      const destinations: Array<'deck' | 'discard' | 'hand'> = ['deck', toHand ? 'hand' : 'discard'];
+      this.state.pendingAction = {
+        type: 'buyDestination',
+        playerId: player.id,
+        data: { boughtCard: card, destinations, cardTitle: card.title },
+      };
+      return;
+    }
+    if (toHand) {
+      player.hand.push(card);
+      this.log(`  ${card.title} goes to hand (Refit Contract)`, 'reward');
+    } else {
+      player.discard.push(card);
+    }
+  }
+
+  /** Fire everything that triggers on buying a card (Trade Nexus install, Trade Route Mapping, etc.). */
+  private fireOnBuyTriggers(player: Player): void {
+    this.fireInstallTriggers(player, 'onBuy');
+    this.checkTrophyPassives(player, 'onBuy');
+    this.fireGearPassives(player, 'onBuy');
+  }
+
+  /** v4: a player can shop at a station in person, or anywhere with Market Insider installed. */
+  private canShopAt(player: Player, station: 1 | 3 | 5): boolean {
+    return player.location === station || this.hasInstallFlag(player, 'buyFromAnyStation');
+  }
+
   canBuyCard(player: Player, station: 1 | 3 | 5, stackIndex: number, cardIndex?: number): boolean {
-    // Must be at the station
-    if (player.location !== station) return false;
+    // Must be at the station (or have Market Insider installed)
+    if (!this.canShopAt(player, station)) return false;
 
     // Must have cards in stack
     const stacks = this.state.marketStacks[station];
@@ -2136,7 +2671,7 @@ export class GameEngine {
     const actionCard = card as ActionCard & { instanceId: string };
     const cost = Math.max(0, actionCard.cost - player.buyDiscount);
 
-    return player.credits >= cost;
+    return this.effectiveCredits(player) >= cost;
   }
 
   buyCard(player: Player, station: 1 | 3 | 5, stackIndex: number, cardIndex?: number): boolean {
@@ -2150,8 +2685,8 @@ export class GameEngine {
     const actionCard = card as ActionCard & { instanceId: string };
 
     const cost = Math.max(0, actionCard.cost - player.buyDiscount);
-    player.credits -= cost;
-    player.discard.push(card);
+    this.payBuyCost(player, cost);
+    this.deliverBoughtCard(player, card);
 
     // Fame on purchase
     if (actionCard.fame) {
@@ -2159,7 +2694,6 @@ export class GameEngine {
       this.log(`  +${actionCard.fame} Fame from purchasing ${card.title}`, 'reward');
     }
 
-    this.stats?.onCreditSpent(player.id, cost);
     this.stats?.onCardBought(player.id, card.title);
 
     // Buying from a stack reveals info - mark info revealed
@@ -2170,10 +2704,14 @@ export class GameEngine {
 
     this.log(`${player.name} bought ${card.title} for ${cost} credits`, 'action');
 
+    // v4: on-buy triggers (Trade Nexus install, Trade Route Mapping trophy, ...)
+    this.fireOnBuyTriggers(player);
+
     return true;
   }
 
   canBuyFameCard(player: Player): boolean {
+    if (!this.state.fameMarketEnabled) return false;
     const station = player.location as 1 | 3 | 5;
     if (station !== 1 && station !== 3 && station !== 5) return false;
     const slot = this.state.fameMarket[station];
@@ -2189,6 +2727,7 @@ export class GameEngine {
     const slot = this.state.fameMarket[station]!;
     player.credits -= slot.card.cost;
     player.fame += slot.card.fame;
+    player.fameCardsBought.push(slot.card);
     slot.remaining -= 1;
     this.state.hasRevealedInfo = true;
     this.stats?.onCreditSpent(player.id, slot.card.cost);
@@ -2197,8 +2736,8 @@ export class GameEngine {
   }
 
   canBuyAndInstall(player: Player, station: 1 | 3 | 5, stackIndex: number, _targetSystem: SystemType, cardIndex?: number): boolean {
-    // Must be at the station
-    if (player.location !== station) return false;
+    // Must be at the station (or have Market Insider installed)
+    if (!this.canShopAt(player, station)) return false;
 
     // Must have cards in stack
     const stacks = this.state.marketStacks[station];
@@ -2228,7 +2767,7 @@ export class GameEngine {
     const installCost = Math.max(0, actionCard.installCost - player.installDiscount);
     const totalCost = buyCost + installCost;
 
-    return player.credits >= totalCost;
+    return this.effectiveCredits(player) >= totalCost;
   }
 
   buyAndInstall(player: Player, station: 1 | 3 | 5, stackIndex: number, targetSystem: SystemType, cardIndex?: number): boolean {
@@ -2246,8 +2785,8 @@ export class GameEngine {
     const installCost = Math.max(0, actionCard.installCost! - player.installDiscount);
     const totalCost = buyCost + installCost;
 
-    // Pay total cost
-    player.credits -= totalCost;
+    // Pay total cost (credits, plus Pirate hazards / Intimidation Weapons power)
+    this.payBuyCost(player, totalCost);
 
     // Fame on purchase
     if (actionCard.fame) {
@@ -2255,7 +2794,6 @@ export class GameEngine {
       this.log(`  +${actionCard.fame} Fame from purchasing ${card.title}`, 'reward');
     }
 
-    this.stats?.onCreditSpent(player.id, totalCost);
     this.stats?.onCardBought(player.id, card.title);
     this.stats?.onCardInstalled(player.id);
 
@@ -2281,6 +2819,9 @@ export class GameEngine {
 
     this.log(`${player.name} bought and installed ${card.title} for ${totalCost} credits`, 'action');
 
+    // v4: on-buy triggers (Trade Nexus install, Trade Route Mapping trophy, ...)
+    this.fireOnBuyTriggers(player);
+
     return true;
   }
 
@@ -2292,10 +2833,34 @@ export class GameEngine {
     return this.state.trackMissions[location] ?? null;
   }
 
-  canCompleteMission(player: Player, verbose = false): boolean {
-    const trackMission = this.getMissionAtLocation(player.location);
+  /** v4: locations this player may complete missions at (own location, plus adjacent with Remote Ops). */
+  getCompletableLocations(player: Player): number[] {
+    const locations = [player.location as number];
+    if (this.hasInstallFlag(player, 'completeAdjacentMissions')) {
+      if (player.location - 1 >= 1) locations.push(player.location - 1);
+      if (player.location + 1 <= 6) locations.push(player.location + 1);
+    }
+    return locations;
+  }
+
+  canCompleteMission(player: Player, verbose = false, location?: number): boolean {
+    const targetLocation = location ?? player.location;
+
+    // v4: Pirate cannot complete missions
+    if (player.captain.ability.pirate) {
+      if (verbose) this.log(`Mission check: the Pirate cannot complete missions`, 'info');
+      return false;
+    }
+
+    // Must be your location — or adjacent with Remote Ops installed
+    if (!this.getCompletableLocations(player).includes(targetLocation)) {
+      if (verbose) this.log(`Mission check: location ${targetLocation} is out of reach`, 'info');
+      return false;
+    }
+
+    const trackMission = this.getMissionAtLocation(targetLocation);
     if (!trackMission || !trackMission.revealed) {
-      if (verbose) this.log(`Mission check: No revealed mission at location ${player.location}`, 'info');
+      if (verbose) this.log(`Mission check: No revealed mission at location ${targetLocation}`, 'info');
       return false;
     }
 
@@ -2309,7 +2874,7 @@ export class GameEngine {
     const requirements = mission.requirements;
 
     // Check power requirements (with mission discount distributed as total budget)
-    let discountRemaining = player.missionDiscount;
+    let discountRemaining = player.missionDiscount + player.nextMissionDiscount;
     let totalDeficit = 0;
     for (const system of SYSTEMS) {
       const base = requirements[system] ?? 0;
@@ -2337,15 +2902,16 @@ export class GameEngine {
     return true;
   }
 
-  completeMission(player: Player): boolean {
-    if (!this.canCompleteMission(player)) return false;
+  completeMission(player: Player, location?: number): boolean {
+    const targetLocation = location ?? player.location;
+    if (!this.canCompleteMission(player, false, targetLocation)) return false;
 
-    const trackMission = this.getMissionAtLocation(player.location)!;
+    const trackMission = this.getMissionAtLocation(targetLocation)!;
     const mission = trackMission.mission;
     const requirements = mission.requirements;
 
     // Spend power (with discount distributed as total budget across systems)
-    let spendDiscountRemaining = player.missionDiscount;
+    let spendDiscountRemaining = player.missionDiscount + player.nextMissionDiscount;
     let missionPowerSpent = 0;
     for (const system of SYSTEMS) {
       const base = requirements[system] ?? 0;
@@ -2360,8 +2926,9 @@ export class GameEngine {
     }
     this.stats?.onPowerSpent(player.id, missionPowerSpent);
 
-    // Reset mission discount
+    // Reset mission discounts (Detonator Relay's next-mission discount is one-shot)
     player.missionDiscount = 0;
+    player.nextMissionDiscount = 0;
 
     // Warrant Issued hazard: pay 2 extra credits
     if (this.playerHasActiveHazard(player, 'warrant-issued')) {
@@ -2390,19 +2957,30 @@ export class GameEngine {
     this.checkTrophyPassives(player, 'onMission');
     this.fireGearCreditTrigger(player, 'onMission');
 
-    // Clear mission slot — replacement happens at end of turn
-    this.state.trackMissions[player.location] = null;
-    this.state.pendingMissionReplacements.push(player.location);
-
-    // Infiltrator captain ability
-    if (player.captain.ability.trigger === 'onWeaponsMission' && requirements.weapons) {
-      // Give hazard to another player
-      this.state.pendingAction = {
-        type: 'targetPlayer',
-        playerId: player.id,
-        data: { cardTitle: 'Infiltrator ability' },
-      };
+    // v4: Interceptor Mode — "+N⚡ if you complete a mission this turn" (armed
+    // earlier this turn by playing the card or at turn start by the install)
+    if (player.missionBonusPowerThisTurn > 0) {
+      this.gainChoicePower(player, player.missionBonusPowerThisTurn, 'Interceptor bonus');
+      player.missionBonusPowerThisTurn = 0;
     }
+
+    // v4: Leech Coupling — other players at this location with it installed gain +1⚡
+    for (const other of this.state.players) {
+      if (other.id === player.id || other.location !== targetLocation) continue;
+      for (const sys of SYSTEMS) {
+        const install = other.installations[sys];
+        if (install && install.type === 'action') {
+          const amount = (install as ActionCard & { instanceId: string }).installData?.onOpponentMissionHerePower;
+          if (amount) {
+            this.gainChoicePower(other, amount, `${other.name}'s ${install.title}`);
+          }
+        }
+      }
+    }
+
+    // Clear mission slot — replacement happens at end of turn
+    this.state.trackMissions[targetLocation] = null;
+    this.state.pendingMissionReplacements.push(targetLocation);
 
     return true;
   }
@@ -2536,7 +3114,7 @@ export class GameEngine {
         if (power) {
           // Dump straight into highest system; no choice prompt for this edge case.
           const sys = getHighestSystem(player.currentPower);
-          player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + power);
+          player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + power);
           this.log(`  +${power}⚡ to ${sys} (${trigger})`, 'reward');
         }
       }
@@ -2562,12 +3140,28 @@ export class GameEngine {
   // System Activation
   // ─────────────────────────────────────────────────────────────────────────
 
+  /** Effective ability cost: base + Scrambled Controls, − Weapons Core discount (min 1). */
+  getAbilityCost(player: Player, system: SystemType, abilityIndex: number): number {
+    const ability = SYSTEM_CONFIG[system].abilities[abilityIndex];
+    let cost = ability.cost;
+    if (system === 'weapons') {
+      const discount = this.sumInstallField(player, 'weaponsAbilityDiscount');
+      if (discount > 0) cost = Math.max(1, cost - discount);
+    }
+    if (this.playerHasActiveHazard(player, 'scrambled-controls')) {
+      cost += 1;
+    }
+    return cost;
+  }
+
   canActivateSystem(player: Player, system: SystemType, abilityIndex: number): boolean {
     const abilities = SYSTEM_CONFIG[system].abilities;
     if (abilityIndex >= abilities.length) return false;
 
     // Check if already used this turn (each ability can only be used once per turn)
-    if (player.usedSystemAbilities[system][abilityIndex]) {
+    // v4: the Pirate's Weapons abilities have NO once-per-turn limit.
+    const pirateUnlimited = system === 'weapons' && player.captain.ability.pirate;
+    if (player.usedSystemAbilities[system][abilityIndex] && !pirateUnlimited) {
       // Broker captain ability: can use one ability twice per turn
       if (player.captain.ability.doubleActivate && !player.usedCaptainAbility) {
         // Allow it - will mark captain ability as used in activateSystem
@@ -2576,14 +3170,13 @@ export class GameEngine {
       }
     }
 
-    const ability = abilities[abilityIndex];
-
-    // Check for Scrambled Controls hazard (abilities cost +1)
-    let cost = ability.cost;
-    if (this.playerHasActiveHazard(player, 'scrambled-controls')) {
-      cost += 1;
+    // v4: passing a hazard from hand requires actually holding one
+    if (abilities[abilityIndex].effect === 'passHazardFromHand' &&
+        !player.hand.some(c => c.type === 'hazard')) {
+      return false;
     }
 
+    const cost = this.getAbilityCost(player, system, abilityIndex);
     return player.currentPower[system] >= cost;
   }
 
@@ -2591,15 +3184,15 @@ export class GameEngine {
     if (!this.canActivateSystem(player, system, abilityIndex)) return false;
 
     const ability = SYSTEM_CONFIG[system].abilities[abilityIndex];
+    const cost = this.getAbilityCost(player, system, abilityIndex);
 
-    // Calculate cost (with hazard modifier)
-    let cost = ability.cost;
-    if (this.playerHasActiveHazard(player, 'scrambled-controls')) {
-      cost += 1;
-    }
+    // v4: Chain Reaction install — hazard-giving abilities may target ANY location
+    const rangeAnywhere = this.hasInstallFlag(player, 'hazardTargetAnywhere');
+    const effectiveEffect =
+      ability.effect === 'giveHazardAtLocation' && rangeAnywhere ? 'giveHazardAnywhere' : ability.effect;
 
     // For giveHazardAtLocation, validate targets BEFORE spending power
-    if (ability.effect === 'giveHazardAtLocation') {
+    if (effectiveEffect === 'giveHazardAtLocation') {
       if (targetPlayerId !== undefined) {
         const target = this.getPlayer(targetPlayerId);
         if (!target || target.location !== player.location) {
@@ -2617,8 +3210,14 @@ export class GameEngine {
       }
     }
 
+    // v4: upgraded abilities (tuning chips / Merchant Escort trophy / Strategist)
+    const upgraded = this.hasAbilityUpgrade(player, system, abilityIndex);
+    const strategistKeep2 = ability.effect === 'draw3keep1' && player.captain.ability.drawKeepUpgrade;
+
     // Broker captain ability: if ability was already used, this is the double-activate
-    if (player.usedSystemAbilities[system][abilityIndex] &&
+    // (the Pirate's unlimited Weapons never consumes the Broker slot)
+    const pirateUnlimited = system === 'weapons' && player.captain.ability.pirate;
+    if (player.usedSystemAbilities[system][abilityIndex] && !pirateUnlimited &&
         player.captain.ability.doubleActivate && !player.usedCaptainAbility) {
       player.usedCaptainAbility = true;
       this.log(`${player.name}'s Broker ability: double activate!`, 'action');
@@ -2632,10 +3231,10 @@ export class GameEngine {
     this.stats?.onPowerSpent(player.id, cost);
     this.stats?.onSystemActivated(player.id);
 
-    this.log(`${player.name} activated ${system}: ${ability.description}`, 'action');
+    this.log(`${player.name} activated ${system}: ${(upgraded && ability.upgradedDescription) || ability.description}`, 'action');
 
     // Apply effect
-    switch (ability.effect) {
+    switch (effectiveEffect) {
       case 'giveHazardAtLocation':
         if (targetPlayerId !== undefined) {
           const target = this.getPlayer(targetPlayerId)!;
@@ -2677,29 +3276,61 @@ export class GameEngine {
         }
         break;
 
+      case 'passHazardFromHand': {
+        // v4 ship-mat ability: hand one of YOUR hazards to any player
+        // (hazard-in-hand availability checked in canActivateSystem)
+        if (targetPlayerId !== undefined) {
+          const target = this.getPlayer(targetPlayerId);
+          if (target && target.id !== player.id) {
+            this.passHazardFromHand(player, target);
+          }
+        } else {
+          const validTargets = this.state.players.filter(p => p.id !== player.id);
+          if (validTargets.length > 0) {
+            this.state.pendingAction = {
+              type: 'targetPlayer',
+              playerId: player.id,
+              data: {
+                cardTitle: `Weapons ${cost}⚡ (pass from hand)`,
+                source: 'passHazardFromHand',
+                targetPlayerIds: validTargets.map(p => p.id),
+              },
+            };
+          } else {
+            this.log(`No valid targets available`, 'info');
+          }
+        }
+        break;
+      }
+
       case 'draw1':
         this.state.hasRevealedInfo = true;
-        this.drawCards(player, 1);
+        // Overclocked Processor: the 1⚡ ability draws 2
+        this.drawCards(player, upgraded ? 2 : 1);
         break;
 
-      case 'draw3keep1':
-        // Draw 3, keep 1, discard 2 - needs UI
-        // This reveals card information
+      case 'draw3keep1': {
+        // Draw 3 keep 1 — or, with the Strategist, draw 4 keep 2.
         this.state.hasRevealedInfo = true;
-        const drawn = this.drawCards(player, 3);
+        const drawCount = strategistKeep2 ? 4 : 3;
+        const keepCount = strategistKeep2 ? 2 : 1;
+        const drawn = this.drawCards(player, drawCount);
         this.state.pendingAction = {
           type: 'draw3keep1',
           playerId: player.id,
-          data: { cards: drawn },
+          data: { cards: drawn, amount: keepCount },
         };
         break;
+      }
 
       case 'move1':
-        player.movesRemaining += 1;
+        // Fuel Injector: the 1⚡ ability moves 2 spaces
+        player.movesRemaining += upgraded ? 2 : 1;
         break;
 
       case 'gain1Credit':
-        player.credits += 1;
+        // Bulk Contracts / Merchant Escort: the 1⚡ ability yields 2 credits
+        player.credits += upgraded ? 2 : 1;
         break;
 
       case 'trashCard':
@@ -2785,7 +3416,7 @@ export class GameEngine {
     if (data.power) {
       for (const sys of SYSTEMS) {
         if (data.power[sys]) {
-          player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + data.power[sys]!);
+          player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + data.power[sys]!);
           effects.push(`+${data.power[sys]}⚡ ${sys}`);
         }
       }
@@ -2832,12 +3463,140 @@ export class GameEngine {
       effects.push(`-${data.installDiscount} install cost`);
     }
 
-    player.currentPower = clampPower(player.currentPower);
+    player.currentPower = clampPower(player.currentPower, player.maxPower);
 
     // Log all immediate effects
     if (effects.length > 0) {
       this.log(`  Install bonus: ${effects.join(', ')}`, 'reward');
     }
+
+    // v4: installing may change the power cap (Overdrive Governor)
+    this.recalcMaxPower(player);
+
+    // v4: Engineer — when you install a card: +2⚡
+    if (player.captain.ability.onInstallPower) {
+      this.gainChoicePower(player, player.captain.ability.onInstallPower, `${player.captain.name} ability`);
+    }
+
+    // v4: Synced Loop install — when you install ANOTHER card: +2⚡
+    this.fireInstallTriggers(player, 'onInstall', (card as ActionCard & { instanceId?: string }).instanceId);
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // v4: Activated install/gear abilities & captain abilities
+  // ─────────────────────────────────────────────────────────────────────────
+
+  /** Look up the activated ability on an installation or gear in the given system slot. */
+  private getActivatedSource(
+    player: Player,
+    system: SystemType,
+    source: 'installation' | 'gear',
+  ): { instanceId: string; title: string; activated: NonNullable<ActionCard['installData']>['activated'] } | null {
+    if (source === 'gear') {
+      const gear = player.gearInstallations[system];
+      if (gear?.rewardData.activated) {
+        return { instanceId: gear.instanceId, title: gear.title, activated: gear.rewardData.activated };
+      }
+      return null;
+    }
+    const install = player.installations[system];
+    if (install && install.type === 'action') {
+      const activated = (install as ActionCard & { instanceId: string }).installData?.activated;
+      if (activated) return { instanceId: install.instanceId, title: install.title, activated };
+    }
+    return null;
+  }
+
+  canUseInstallAbility(player: Player, system: SystemType, source: 'installation' | 'gear'): boolean {
+    const found = this.getActivatedSource(player, system, source);
+    if (!found || !found.activated) return false;
+    const uses = player.usedInstallAbilities[found.instanceId] ?? 0;
+    if (found.activated.usesPerTurn !== undefined && uses >= found.activated.usesPerTurn) return false;
+    return true;
+  }
+
+  useInstallAbility(
+    player: Player,
+    action: {
+      system: SystemType;
+      source: 'installation' | 'gear';
+      reallocations?: Array<{ from: SystemType; to: SystemType; amount: number }>;
+      targetPlayerId?: number;
+      convertAmount?: number;
+      discardCardInstanceId?: string;
+    },
+  ): boolean {
+    if (!this.canUseInstallAbility(player, action.system, action.source)) return false;
+    const found = this.getActivatedSource(player, action.system, action.source)!;
+    const ability = found.activated!;
+
+    switch (ability.kind) {
+      case 'reallocate': {
+        if (!action.reallocations || action.reallocations.length === 0) return false;
+        if (!this.applyReallocations(player, action.reallocations, ability.amount ?? 1)) return false;
+        break;
+      }
+
+      case 'moveToPlayerLocation': {
+        // Pursuit Drive: move directly to any location where another player is
+        if (action.targetPlayerId === undefined) return false;
+        const target = this.getPlayer(action.targetPlayerId);
+        if (!target || target.id === player.id || target.location === player.location) return false;
+        player.location = target.location;
+        this.log(`${player.name} uses ${found.title}: jumps to location ${player.location}`, 'action');
+        this.revealMissionAtLocation(player.location, player);
+        if ([1, 3, 5].includes(player.location)) {
+          this.fireInstallTriggers(player, 'onMoveOntoStation');
+          this.checkTrophyPassives(player, 'onMoveOntoStation');
+          this.fireGearPassives(player, 'onMoveOntoStation');
+        }
+        break;
+      }
+
+      case 'weaponsToCredits': {
+        // Intimidation install: convert up to N Weapons ⚡ into credits
+        const max = Math.min(ability.amount ?? 2, player.currentPower.weapons);
+        const amount = Math.min(action.convertAmount ?? max, max);
+        if (amount <= 0) return false;
+        player.currentPower.weapons -= amount;
+        player.credits += amount;
+        this.stats?.onPowerSpent(player.id, amount);
+        this.log(`${player.name} uses ${found.title}: ${amount}⚡ Weapons → ${amount} Credit${amount > 1 ? 's' : ''}`, 'action');
+        break;
+      }
+
+      case 'discardForPower': {
+        // Scrap Furnace install: discard a card → +1⚡ (unlimited per turn)
+        if (!action.discardCardInstanceId) return false;
+        const idx = player.hand.findIndex(c => c.instanceId === action.discardCardInstanceId);
+        if (idx < 0) return false;
+        const [card] = player.hand.splice(idx, 1);
+        player.discard.push(card);
+        this.log(`${player.name} uses ${found.title}: discards ${card.title}`, 'action');
+        this.gainChoicePower(player, ability.amount ?? 1, found.title);
+        break;
+      }
+
+      default:
+        return false;
+    }
+
+    player.usedInstallAbilities[found.instanceId] = (player.usedInstallAbilities[found.instanceId] ?? 0) + 1;
+    return true;
+  }
+
+  canUseCaptainAbility(player: Player): boolean {
+    return !!player.captain.ability.reallocatePerTurn && !player.usedCaptainReallocate;
+  }
+
+  /** Technologist: once per turn, reallocate up to 2⚡ between systems. */
+  useCaptainAbility(player: Player, reallocations: Array<{ from: SystemType; to: SystemType; amount: number }>): boolean {
+    if (!this.canUseCaptainAbility(player)) return false;
+    if (!reallocations || reallocations.length === 0) return false;
+    if (!this.applyReallocations(player, reallocations, player.captain.ability.reallocatePerTurn!)) return false;
+    player.usedCaptainReallocate = true;
+    this.log(`${player.name}'s ${player.captain.name} ability: reallocated power`, 'action');
+    return true;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -2870,34 +3629,44 @@ export class GameEngine {
           return this.move(player, action.direction);
         } else if (this.canActivateSystem(player, 'engines', 0)) {
           // Spend engine power to move - directly move without adding to movesRemaining
-          const ability = SYSTEM_CONFIG['engines'].abilities[0];
-          let cost = ability.cost;
-          if (this.playerHasActiveHazard(player, 'scrambled-controls')) {
-            cost += 1;
-          }
+          const cost = this.getAbilityCost(player, 'engines', 0);
           player.currentPower.engines -= cost;
           this.stats?.onPowerSpent(player.id, cost);
           this.log(`${player.name} spent ${cost}⚡ Engines to move`, 'action');
+          // Fuel Injector: the 1⚡ Engines ability moves 2 spaces — bank the second move
+          if (this.hasAbilityUpgrade(player, 'engines', 0)) {
+            player.movesRemaining += 1;
+          }
           return this.move(player, action.direction);
         }
         return false;
 
       case 'COMPLETE_MISSION':
-        return this.completeMission(player);
+        return this.completeMission(player, action.location);
 
-      case 'BUY_CARD':
-        // Determine which station based on player location
-        if (player.location === 1 || player.location === 3 || player.location === 5) {
-          return this.buyCard(player, player.location as 1 | 3 | 5, action.stackIndex, action.cardIndex);
+      case 'BUY_CARD': {
+        // Buy at the given station (Market Insider), or the station you stand at
+        const station = action.station ?? player.location;
+        if (station === 1 || station === 3 || station === 5) {
+          return this.buyCard(player, station as 1 | 3 | 5, action.stackIndex, action.cardIndex);
         }
         return false;
+      }
 
-      case 'BUY_AND_INSTALL':
+      case 'BUY_AND_INSTALL': {
         // Buy a card and immediately install it
-        if (player.location === 1 || player.location === 3 || player.location === 5) {
-          return this.buyAndInstall(player, player.location as 1 | 3 | 5, action.stackIndex, action.targetSystem, action.cardIndex);
+        const station = action.station ?? player.location;
+        if (station === 1 || station === 3 || station === 5) {
+          return this.buyAndInstall(player, station as 1 | 3 | 5, action.stackIndex, action.targetSystem, action.cardIndex);
         }
         return false;
+      }
+
+      case 'USE_INSTALL_ABILITY':
+        return this.useInstallAbility(player, action);
+
+      case 'USE_CAPTAIN_ABILITY':
+        return this.useCaptainAbility(player, action.reallocations);
 
       case 'BUY_FAME_CARD':
         return this.buyFameCard(player);
@@ -2955,6 +3724,12 @@ export class GameEngine {
               return true; // Chained into interaction pending action
             }
 
+            // v4: pass-from-hand routes to its own give (any location)
+            if (pending.data?.source === 'passHazardFromHand') {
+              this.passHazardFromHand(player, target);
+              break;
+            }
+
             // Default behavior: giveHazard — validate location for non-anywhere sources
             if (pending.data?.source !== 'giveHazardAnywhere' && target.location !== player.location) {
               this.log(`Target not at same location`, 'info');
@@ -2967,7 +3742,7 @@ export class GameEngine {
             if (pending.data?.bonusIfHadHazard && targetHadHazard) {
               if (pending.data.bonusIfHadHazard.power) {
                 const sys = getHighestSystem(player.currentPower);
-                player.currentPower[sys] = Math.min(MAX_POWER, player.currentPower[sys] + pending.data.bonusIfHadHazard.power);
+                player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + pending.data.bonusIfHadHazard.power);
                 this.log(`  +${pending.data.bonusIfHadHazard.power}⚡ (target had hazard)`, 'reward');
               }
               if (pending.data.bonusIfHadHazard.credits) {
@@ -3040,8 +3815,26 @@ export class GameEngine {
       }
 
       case 'choosePowerLoss': {
-        // Opponent chose which system to lose power from
         const systemChoice = choice as SystemType;
+
+        // v4 Siphon Array steal: the ACTIVE player (pending owner) chose which of the
+        // TARGET's systems to drain; the power moves into the active player's same system.
+        if (pending.data?.interactionType === 'steal' && pending.data.targetPlayerId !== undefined) {
+          const stealTarget = this.getPlayer(pending.data.targetPlayerId);
+          const amount = pending.data.amount ?? 1;
+          if (stealTarget && stealTarget.currentPower[systemChoice] > 0) {
+            const stolen = Math.min(amount, stealTarget.currentPower[systemChoice]);
+            stealTarget.currentPower[systemChoice] -= stolen;
+            player.currentPower[systemChoice] = Math.min(
+              player.maxPower[systemChoice],
+              player.currentPower[systemChoice] + stolen
+            );
+            this.log(`${player.name} stole ${stolen}⚡ ${systemChoice} from ${stealTarget.name}`, 'action');
+          }
+          break;
+        }
+
+        // Opponent chose which system to lose power from (Ramming Speed)
         if (player.currentPower[systemChoice] > 0) {
           player.currentPower[systemChoice] -= 1;
           this.log(`${player.name} lost 1⚡ from ${systemChoice}`, 'hazard');
@@ -3071,6 +3864,7 @@ export class GameEngine {
         if (installedCard) {
           player.installations[uninstallSystem] = null;
           player.discard.push(installedCard);
+          this.recalcMaxPower(player);
           this.log(`${player.name} returned ${installedCard.title} from ${uninstallSystem} to discard`, 'action');
         }
         break;
@@ -3120,6 +3914,7 @@ export class GameEngine {
           if (removedCard) {
             removeTarget.installations[removeSystem] = null;
             removeTarget.discard.push(removedCard);
+            this.recalcMaxPower(removeTarget);
             this.log(`${player.name} uninstalled ${removedCard.title} from ${removeTarget.name}'s ${removeSystem}`, 'action');
           }
         }
@@ -3209,16 +4004,26 @@ export class GameEngine {
         break;
       }
 
-      case 'draw3keep1':
-        const keepIndex = choice as number;
+      case 'draw3keep1': {
+        // choice: index (keep 1) or array of indices (Strategist keeps 2)
+        const keepSet = new Set(Array.isArray(choice) ? (choice as number[]) : [choice as number]);
+        const keepCount = pending.data?.amount ?? 1;
         const cards = pending.data?.cards ?? [];
+        // Enforce keep count: extra selections beyond keepCount are discarded too
+        const kept: number[] = [];
+        for (const idx of keepSet) {
+          if (kept.length < keepCount && idx >= 0 && idx < cards.length) kept.push(idx);
+        }
         for (let i = 0; i < cards.length; i++) {
-          if (i !== keepIndex) {
+          if (!kept.includes(i)) {
+            // Remove from hand (they were drawn to hand) and discard
+            const handIdx = player.hand.findIndex(c => c.instanceId === cards[i].instanceId);
+            if (handIdx >= 0) player.hand.splice(handIdx, 1);
             player.discard.push(cards[i]);
           }
         }
-        // The kept card is already in hand from drawCards
         break;
+      }
 
       case 'trashCard':
         const cardId = choice as string;
@@ -3250,10 +4055,17 @@ export class GameEngine {
             player.credits += deferred.credits;
           }
         }
+        // v4: trash prompted during the initial phase (Efficient Routing install choice)
+        if (pending.data?.fromInstallPhase) {
+          if (this.processNextInstallInteraction()) return true;
+          this.state.pendingAction = null;
+          this.continueInitialPhase();
+          return true;
+        }
         break;
 
       case 'moveOtherPlayer':
-        // Player chose a target to move (Mag-Leash)
+        // Player chose a target to move (Mag-Leash, Repulsor Blast push)
         const moveChoice = choice as { targetId: number; direction: -1 | 1 };
         if (moveChoice && moveChoice.targetId >= 0) {
           const moveTarget = this.getPlayer(moveChoice.targetId);
@@ -3263,6 +4075,11 @@ export class GameEngine {
               moveTarget.location = newLoc as 1 | 2 | 3 | 4 | 5 | 6;
               this.log(`${player.name} moved ${moveTarget.name} to location ${moveTarget.location}`, 'action');
               this.revealMissionAtLocation(moveTarget.location);
+
+              // v4 Repulsor Blast install: +1⚡ when you push a player
+              if (pending.data?.interactionType === 'push') {
+                this.fireInstallTriggers(player, 'onPushPlayer');
+              }
             }
           }
         }
@@ -3370,7 +4187,7 @@ export class GameEngine {
         // Apply any immediate power bonus (for both gear and trophy rewards)
         if (rewardData?.powerAmount && rewardData.powerAmount > 0) {
           player.currentPower[targetSystem] = Math.min(
-            MAX_POWER,
+            player.maxPower[targetSystem],
             player.currentPower[targetSystem] + rewardData.powerAmount
           );
           this.log(`  +${rewardData.powerAmount}⚡ to ${targetSystem}`, 'reward');
@@ -3405,10 +4222,189 @@ export class GameEngine {
           }
         }
         break;
+
+      // ── v4 pending types ─────────────────────────────────────────────────
+
+      case 'reallocatePower': {
+        // choice: PowerReallocation[] (or null to skip)
+        const reallocations = (choice ?? []) as Array<{ from: SystemType; to: SystemType; amount: number }>;
+        const budget = pending.data?.amount ?? 0;
+        this.applyReallocations(player, reallocations, budget);
+        break;
+      }
+
+      case 'chooseDiscardPile': {
+        // Echo Engine v4: choice = playerId whose discard top to COPY (or null to skip)
+        const sourceId = choice as number | null;
+        if (sourceId !== null && sourceId !== undefined && sourceId >= 0) {
+          const source = this.getPlayer(sourceId);
+          const top = source && source.discard.length > 0 ? source.discard[source.discard.length - 1] : null;
+          if (top && top.type !== 'hazard') {
+            this.log(`  ${player.name} plays a copy of ${top.title} (from ${source!.name}'s discard)`, 'action');
+            this.state.pendingAction = null;
+            this.applyCardEffects(player, top);
+            // applyCardEffects may have queued its own pending — keep it
+            if (this.state.pendingAction) return true;
+          }
+        }
+        break;
+      }
+
+      case 'giveHazardUpTo': {
+        // Chain Reaction: choice = playerId to hit, or null/-1 to stop early
+        const targetId = choice as number | null;
+        if (targetId === null || targetId === undefined || targetId < 0) break;
+
+        const already = pending.data?.alreadyTargeted ?? [];
+        if (already.includes(targetId)) break; // must be DIFFERENT opponents
+
+        const target = this.getPlayer(targetId);
+        if (target && target.id !== player.id) {
+          const given = this.giveHazard(player, target);
+          if (given && pending.data?.powerPerHazard) {
+            this.gainChoicePower(player, pending.data.powerPerHazard, pending.data.cardTitle ?? 'Chain Reaction');
+          }
+          const remaining = (pending.data?.remaining ?? 1) - 1;
+          const newTargeted = [...already, targetId];
+          const stillValid = this.state.players.filter(
+            p => p.id !== player.id && !newTargeted.includes(p.id)
+          );
+          if (remaining > 0 && stillValid.length > 0 && this.state.hazardDeck.length > 0) {
+            this.state.pendingAction = {
+              type: 'giveHazardUpTo',
+              playerId: player.id,
+              data: {
+                ...pending.data,
+                remaining,
+                alreadyTargeted: newTargeted,
+                targetPlayerIds: stillValid.map(p => p.id),
+              },
+            };
+            return true;
+          }
+        }
+        break;
+      }
+
+      case 'buyDestination': {
+        // Express Lane / Refit Contract: where does the bought card go?
+        const dest = choice as 'deck' | 'discard' | 'hand';
+        const bought = pending.data?.boughtCard;
+        if (bought) {
+          const allowed = pending.data?.destinations ?? ['discard'];
+          const finalDest = allowed.includes(dest) ? dest : allowed[allowed.length - 1];
+          if (finalDest === 'deck') {
+            player.deck.push(bought); // deck draws from the end → this is the top
+            this.log(`  ${bought.title} goes on top of the deck (Express Lane)`, 'reward');
+          } else if (finalDest === 'hand') {
+            player.hand.push(bought);
+            this.log(`  ${bought.title} goes to hand (Refit Contract)`, 'reward');
+          } else {
+            player.discard.push(bought);
+          }
+        }
+        break;
+      }
+
+      case 'clearOwnHazardFree': {
+        // Salvage Rig: choice = hazard instanceId to clear for free (or null to skip)
+        const hazardId = choice as string | null;
+        if (hazardId) {
+          const idx = player.hand.findIndex(c => c.instanceId === hazardId && c.type === 'hazard');
+          if (idx >= 0) {
+            const [hazard] = player.hand.splice(idx, 1);
+            player.hazardsInDeck = Math.max(0, player.hazardsInDeck - 1);
+            player.hazardsClearedThisTurn++;
+            this.stats?.onHazardCleared(player.id);
+            this.log(`${player.name} cleared ${hazard.title} for free`, 'action');
+
+            // Clearing triggers fire as usual (Daredevil, Salvage Rig install)
+            const onClear = player.captain.ability.onClearHazard;
+            if (onClear) {
+              if (onClear.powerChoice) this.gainChoicePower(player, onClear.powerChoice, `${player.captain.name} ability`);
+              if (onClear.credits) {
+                player.credits += onClear.credits;
+                this.log(`  ${player.captain.name} ability: +${onClear.credits} Credit`, 'reward');
+              }
+            }
+            this.fireInstallTriggers(player, 'onClearHazard');
+
+            // Pass-on-clear hazards still pass
+            const hazardCard = hazard as HazardCard & { instanceId: string };
+            if (hazardCard.passOnClear) {
+              this.state.hazardDeck.unshift(hazard);
+              const targets = this.state.players.filter(p => p.id !== player.id);
+              if (targets.length > 0) {
+                this.state.pendingAction = {
+                  type: 'targetPlayer',
+                  playerId: player.id,
+                  data: { cardTitle: hazard.title, card: hazard },
+                };
+                return true;
+              }
+            }
+          }
+        }
+        break;
+      }
+
+      case 'installChoice': {
+        // Efficient Routing install: choice = index into installChoice options
+        const optIdx = choice as number;
+        const sourceTitle = pending.data?.cardTitle;
+        let options: import('../types/index.js').CardEffectData[] | undefined;
+        for (const sys of SYSTEMS) {
+          const install = player.installations[sys];
+          if (install && install.type === 'action' && install.title === sourceTitle) {
+            options = (install as ActionCard & { instanceId: string }).installData?.installChoice;
+          }
+        }
+        const picked = options?.[optIdx];
+        if (picked) {
+          if (picked.credits) {
+            player.credits += picked.credits;
+            this.log(`  ${sourceTitle}: +${picked.credits} Credit${picked.credits > 1 ? 's' : ''}`, 'reward');
+          }
+          if (picked.mayTrash && (player.hand.length > 0 || player.discard.length > 0)) {
+            this.state.pendingAction = {
+              type: 'trashCard',
+              playerId: player.id,
+              data: { amount: picked.mayTrash, source: 'both', cardTitle: sourceTitle, fromInstallPhase: true },
+            };
+            return true;
+          }
+        }
+        // Continue the initial phase
+        if (this.processNextInstallInteraction()) return true;
+        this.state.pendingAction = null;
+        this.continueInitialPhase();
+        return true;
+      }
     }
 
     this.state.pendingAction = null;
     return true;
+  }
+
+  /** Validate and apply a set of power reallocations within a total budget. */
+  private applyReallocations(
+    player: Player,
+    reallocations: Array<{ from: SystemType; to: SystemType; amount: number }>,
+    budget: number,
+  ): boolean {
+    let moved = 0;
+    for (const r of reallocations) {
+      if (!SYSTEMS.includes(r.from) || !SYSTEMS.includes(r.to) || r.from === r.to) continue;
+      let amount = Math.max(0, Math.floor(r.amount));
+      amount = Math.min(amount, budget - moved, player.currentPower[r.from], player.maxPower[r.to] - player.currentPower[r.to]);
+      if (amount <= 0) continue;
+      player.currentPower[r.from] -= amount;
+      player.currentPower[r.to] += amount;
+      moved += amount;
+      this.log(`  Reallocated ${amount}⚡ ${r.from} → ${r.to}`, 'action');
+      if (moved >= budget) break;
+    }
+    return moved > 0;
   }
 }
 

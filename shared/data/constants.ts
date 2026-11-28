@@ -53,7 +53,7 @@ export const SYSTEM_CONFIG: Record<SystemType, SystemConfig> = {
     gradient: 'from-weapons-dark to-weapons',
     abilities: [
       {
-        cost: 1,
+        cost: 2,
         effect: 'giveHazardAtLocation',
         description: 'Give 1 hazard to player at your location',
         requiresTarget: true,
@@ -61,8 +61,8 @@ export const SYSTEM_CONFIG: Record<SystemType, SystemConfig> = {
       },
       {
         cost: 3,
-        effect: 'giveHazardAnywhere',
-        description: 'Give 1 hazard to any player',
+        effect: 'passHazardFromHand',
+        description: 'Give a hazard from your hand to any player',
         requiresTarget: true,
         targetType: 'anyPlayer',
       },
@@ -80,11 +80,13 @@ export const SYSTEM_CONFIG: Record<SystemType, SystemConfig> = {
         cost: 1,
         effect: 'draw1',
         description: 'Draw 1 card',
+        upgradedDescription: 'Draw 2 cards',
       },
       {
         cost: 3,
         effect: 'draw3keep1',
         description: 'Draw 3 cards, keep 1, discard others',
+        upgradedDescription: 'Draw 4 cards, keep 2, discard others',
       },
     ],
   },
@@ -97,9 +99,10 @@ export const SYSTEM_CONFIG: Record<SystemType, SystemConfig> = {
     gradient: 'from-engines-dark to-engines',
     abilities: [
       {
-        cost: 1, 
-        effect: 'move1', 
+        cost: 1,
+        effect: 'move1',
         description: 'Move 1 space',
+        upgradedDescription: 'Move 2 spaces',
       },
     ],
   },
@@ -115,6 +118,7 @@ export const SYSTEM_CONFIG: Record<SystemType, SystemConfig> = {
         cost: 1,
         effect: 'gain1Credit',
         description: 'Gain 1 credit',
+        upgradedDescription: 'Gain 2 credits',
       },
       {
         cost: 3,

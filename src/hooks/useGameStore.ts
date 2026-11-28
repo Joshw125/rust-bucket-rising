@@ -51,7 +51,10 @@ export interface GameStore {
   isOnlineDispatchPending: boolean;
 
   // Actions
-  initGame: (players: Array<{ name: string; captain: Captain; isAI?: boolean; aiStrategy?: AIStrategy }>) => void;
+  initGame: (
+    players: Array<{ name: string; captain: Captain; isAI?: boolean; aiStrategy?: AIStrategy }>,
+    options?: { fameMarket?: boolean },
+  ) => void;
   // Initialize an online game with server-provided initial state. The engine
   // is created as a local "mirror" that just renders server state; actions
   // get routed through onlineDispatch rather than being dispatched locally.
@@ -135,8 +138,8 @@ export const useGameStore = create<GameStore>()(
     isOnlineDispatchPending: false,
 
     // Initialize a new local (hotseat/AI/offline) game
-    initGame: (players) => {
-      const engine = new GameEngine(players);
+    initGame: (players, options) => {
+      const engine = new GameEngine(players, { fameMarket: options?.fameMarket ?? false });
       engine.enableStatsTracking();
       const aiEngines = new Map<number, AIEngine>();
 
@@ -426,13 +429,20 @@ export const useGameStore = create<GameStore>()(
       if (!engine || !gameState) return false;
 
       const player = engine.getCurrentPlayer();
-      if (player.location !== station) return false;
+      if (player.location !== station) {
+        // v4: Market Insider (installData.buyFromAnyStation) allows remote buying
+        const hasMarketInsider = (['weapons', 'computers', 'engines', 'logistics'] as const).some(sys => {
+          const install = player.installations[sys];
+          return !!(install && install.type === 'action' && install.installData?.buyFromAnyStation);
+        });
+        if (!hasMarketInsider) return false;
+      }
 
       // If cardIndex not specified, default to top card (last in array)
       const stackInfo = gameState.marketStacks[station][stackIndex];
       const actualCardIndex = cardIndex ?? (stackInfo?.cards.length ? stackInfo.cards.length - 1 : 0);
 
-      return get().dispatch({ type: 'BUY_CARD', stackIndex, cardIndex: actualCardIndex });
+      return get().dispatch({ type: 'BUY_CARD', stackIndex, cardIndex: actualCardIndex, station });
     },
 
     revealMarketStack: (station, stackIndex) => {
@@ -463,7 +473,7 @@ export const useGameStore = create<GameStore>()(
       const stackInfo = gameState.marketStacks[station][stackIndex];
       const actualCardIndex = cardIndex ?? (stackInfo?.cards.length ? stackInfo.cards.length - 1 : 0);
 
-      return get().dispatch({ type: 'BUY_AND_INSTALL', stackIndex, targetSystem, cardIndex: actualCardIndex });
+      return get().dispatch({ type: 'BUY_AND_INSTALL', stackIndex, targetSystem, cardIndex: actualCardIndex, station });
     },
 
     resolveTrashCard: (cardInstanceId) => {

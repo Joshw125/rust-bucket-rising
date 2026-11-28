@@ -243,8 +243,8 @@ async function runDiff(): Promise<void> {
   let totalDiffs = 0;
   let totalMissing = 0;
 
-  // ── Tier 1 Cards ───────────────────────────────
-  const tier1 = loadCache(SHEETS.tier1);
+  // ── Tier 1 Cards (v4 tabs are canon; v3 tabs are legacy/print history) ──
+  const tier1 = loadCache(SHEETS.v4tier1);
   if (tier1) {
     const diffs = diffActionCards(tier1, cardsSource, 1);
     if (diffs.length > 0) {
@@ -267,7 +267,7 @@ async function runDiff(): Promise<void> {
   }
 
   // ── Tier 2 Cards ───────────────────────────────
-  const tier2 = loadCache(SHEETS.tier2);
+  const tier2 = loadCache(SHEETS.v4tier2);
   if (tier2) {
     const diffs = diffActionCards(tier2, cardsSource, 2);
     if (diffs.length > 0) {
@@ -290,7 +290,7 @@ async function runDiff(): Promise<void> {
   }
 
   // ── Tier 3 Cards ───────────────────────────────
-  const tier3 = loadCache(SHEETS.tier3);
+  const tier3 = loadCache(SHEETS.v4tier3);
   if (tier3) {
     const diffs = diffActionCards(tier3, cardsSource, 3);
     if (diffs.length > 0) {
@@ -336,7 +336,7 @@ async function runDiff(): Promise<void> {
   }
 
   // ── Missions ───────────────────────────────────
-  for (const [key, label] of [['missionsNear', 'NEAR'], ['missionsMid', 'MID'], ['missionsDeep', 'DEEP']] as const) {
+  for (const [key, label] of [['v3missionsNear', 'NEAR'], ['v3missionsMid', 'MID'], ['v3missionsDeep', 'DEEP']] as const) {
     const missions = loadCache(SHEETS[key]);
     if (missions) {
       const diffs = diffMissions(missions, missionsSource);
