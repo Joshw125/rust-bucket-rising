@@ -13,6 +13,7 @@
  *   npx tsx sim/arena.ts init [cap1,cap2,...]      # new game (default: veteran,tycoon)
  *   npx tsx sim/arena.ts view                       # show current player's POV + legal menu
  *   npx tsx sim/arena.ts act <index> [opts]         # apply menu choice #index
+ *   npx tsx sim/arena.ts do <step> [<step> ...]     # intent steps (grammar below)
  *   npx tsx sim/arena.ts auto [N]                   # auto-play N decisions (validation)
  *   npx tsx sim/arena.ts state                      # dump raw saved state path
  *
@@ -20,6 +21,27 @@
  *   --alloc w=2,c=1,e=0,l=0   # required for PLAY_CARD of a powerChoice card (sum must match)
  *   --system <weapons|computers|engines|logistics>   # override INSTALL target system
  *   --note "free text"        # reasoning, recorded in the transcript
+ *
+ * do grammar (one step per arg):
+ *   play:Title[:w=1,c=1]        install:Title[:system]    buy:Title    buyinstall:Title[:system]
+ *   complete[:credits|power|system]   complete:<loc>[:hint]   # loc = adjacent # via Remote Ops
+ *   move:fwd|back               activate:system[:abilityIndex]   reveal:stackIndex
+ *   clear:HazardTitle           buyfame    end
+ *   reallocate:<from>:<to>[:<amount>]   # USE_CAPTAIN_ABILITY (Technologist, up to 2⚡)
+ *   useinstall:<system>[:gear][:payload]  # USE_INSTALL_ABILITY on that slot's install (or gear)
+ *     payload by ability kind:
+ *       reallocate (Remote Uplink / System Check gear):  w>c[=1][,e>l=1]   (default: 1⚡ lowest→highest)
+ *       moveToPlayerLocation (Pursuit Drive):            player name or id
+ *       weaponsToCredits (Intimidation):                 amount (default: max)
+ *       discardForPower (Scrap Furnace):                 hand card title (default: first starter)
+ *   buy/buyinstall search every card of every revealed stack here — and every station
+ *   with Market Insider installed. clear:X with a discard-cost hazard auto-pays with
+ *   the first hand cards; use `act` on the forceDiscard pending to pick exactly.
+ *
+ * Pending decisions (menu enumerates all choices; `do` auto-resolves with defaults):
+ *   reallocatePower · chooseDiscardPile · giveHazardUpTo · buyDestination ·
+ *   clearOwnHazardFree · installChoice · draw3keep1 (Strategist keeps 2) ·
+ *   forceDiscard (incl. hazard clear-cost payment)
  */
 
 import * as fs from 'fs';
@@ -38,6 +60,8 @@ import type {
   ActionCard,
   MissionInstance,
   PowerAllocation,
+  PowerReallocation,
+  InstallActivatedAbility,
 } from '../shared/types/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -106,6 +130,45 @@ function powerChoiceOf(c: CardInstance): number {
   return ed?.powerChoice ?? 0;
 }
 
+// ─── v4 helpers ───────────────────────────────────────────────────────────────
+
+/** True if any installed card sets the given boolean installData flag (mirrors engine.hasInstallFlag). */
+function hasInstallFlag(player: Player, flag: string): boolean {
+  return SYSTEMS.some(s => {
+    const inst = (player.installations as any)[s];
+    return inst && inst.type === 'action' && inst.installData?.[flag];
+  });
+}
+
+interface ActivatedSource {
+  system: SystemType;
+  source: 'installation' | 'gear';
+  title: string;
+  instanceId: string;
+  activated: InstallActivatedAbility;
+}
+
+/** Every activated install/gear ability on this ship (mirrors engine.getActivatedSource). */
+function activatedSources(player: Player): ActivatedSource[] {
+  const out: ActivatedSource[] = [];
+  for (const s of SYSTEMS) {
+    const inst = (player.installations as any)[s];
+    if (inst && inst.type === 'action' && inst.installData?.activated) {
+      out.push({ system: s, source: 'installation', title: inst.title, instanceId: inst.instanceId, activated: inst.installData.activated });
+    }
+    const gear = (player.gearInstallations as any)?.[s];
+    if (gear?.rewardData?.activated) {
+      out.push({ system: s, source: 'gear', title: gear.title, instanceId: gear.instanceId, activated: gear.rewardData.activated });
+    }
+  }
+  return out;
+}
+
+function usesLeft(player: Player, src: ActivatedSource): number | undefined {
+  if (src.activated.usesPerTurn === undefined) return undefined; // unlimited
+  return src.activated.usesPerTurn - ((player.usedInstallAbilities ?? {})[src.instanceId] ?? 0);
+}
+
 function enumerateTopLevel(state: GameState, player: Player): Move[] {
   const moves: Move[] = [];
   const at = player.location;
@@ -137,12 +200,22 @@ function enumerateTopLevel(state: GameState, player: Player): Move[] {
     }
   }
 
-  // Complete mission here
+  // Complete mission here — and at adjacent locations with Remote Ops installed
   {
     const action: GameAction = { type: 'COMPLETE_MISSION' };
     if (isLegal(state, action)) {
       const m = state.trackMissions[at]?.mission;
       moves.push({ action, label: `COMPLETE MISSION${m ? ` "${m.title}" (+${m.fame} fame)` : ''}` });
+    }
+    if (hasInstallFlag(player, 'completeAdjacentMissions')) {
+      for (const loc of [at - 1, at + 1]) {
+        if (loc < 1 || loc > 6) continue;
+        const adj: GameAction = { type: 'COMPLETE_MISSION', location: loc };
+        if (isLegal(state, adj)) {
+          const m = state.trackMissions[loc]?.mission;
+          moves.push({ action: adj, label: `COMPLETE ADJACENT MISSION @L${loc} (Remote Ops)${m ? ` "${m.title}" (+${m.fame} fame)` : ''}` });
+        }
+      }
     }
   }
 
@@ -154,29 +227,38 @@ function enumerateTopLevel(state: GameState, player: Player): Move[] {
     }
   }
 
-  // Market (at station): reveal stacks + buy / buy+install revealed cards
-  if (atStation) {
-    const stacks = state.marketStacks[at as 1 | 3 | 5] ?? [];
+  // Market: reveal stacks here; buy / buy+install ANY card of a revealed stack (v4
+  // market rule). With Market Insider installed, also shop every other station remotely.
+  const shoppable: number[] = atStation ? [at] : [];
+  if (hasInstallFlag(player, 'buyFromAnyStation')) {
+    for (const st of STATION_LOCATIONS as readonly number[]) if (!shoppable.includes(st)) shoppable.push(st);
+  }
+  for (const st of shoppable) {
+    const remote = st !== at;
+    const tag = remote ? ` @stn${st} (Market Insider)` : '';
+    const stacks = state.marketStacks[st as 1 | 3 | 5] ?? [];
     stacks.forEach((stack: any, stackIndex: number) => {
       if (!stack.revealed) {
-        const action: GameAction = { type: 'REVEAL_STACK', station: at as 1 | 3 | 5, stackIndex };
-        if (isLegal(state, action)) moves.push({ action, label: `REVEAL market stack #${stackIndex}` });
+        const action: GameAction = { type: 'REVEAL_STACK', station: st as 1 | 3 | 5, stackIndex };
+        if (isLegal(state, action)) moves.push({ action, label: `REVEAL market stack #${stackIndex}${tag}` });
         return;
       }
-      // top card only (rulebook), index 0
-      const card = stack.cards[0] as (ActionCard & { instanceId: string }) | undefined;
-      if (!card) return;
-      const buy: GameAction = { type: 'BUY_CARD', stackIndex, cardIndex: 0 };
-      if (isLegal(state, buy)) {
-        moves.push({ action: buy, label: `BUY ${card.title} (cost ${card.cost}, T${card.tier}, ${card.system}) — ${card.effect}` });
-      }
-      if (card.installCost !== undefined) {
-        const sys = (card.system ?? 'weapons') as SystemType;
-        const bi: GameAction = { type: 'BUY_AND_INSTALL', stackIndex, cardIndex: 0, targetSystem: sys };
-        if (isLegal(state, bi)) {
-          moves.push({ action: bi, label: `BUY+INSTALL ${card.title} → ${sys} (cost ${card.cost}+${card.installCost}) — ${card.installEffect ?? ''}` });
+      const seen = new Set<string>();
+      (stack.cards as (ActionCard & { instanceId: string })[]).forEach((card, cardIndex) => {
+        if (seen.has(card.title)) return; // identical copies: offer the first only
+        seen.add(card.title);
+        const buy: GameAction = { type: 'BUY_CARD', stackIndex, cardIndex, ...(remote ? { station: st as 1 | 3 | 5 } : {}) };
+        if (isLegal(state, buy)) {
+          moves.push({ action: buy, label: `BUY ${card.title}${tag} (cost ${card.cost}, T${card.tier}, ${card.system}) — ${card.effect}` });
         }
-      }
+        if (card.installCost !== undefined) {
+          const sys = (card.system ?? 'weapons') as SystemType;
+          const bi: GameAction = { type: 'BUY_AND_INSTALL', stackIndex, cardIndex, targetSystem: sys, ...(remote ? { station: st as 1 | 3 | 5 } : {}) };
+          if (isLegal(state, bi)) {
+            moves.push({ action: bi, label: `BUY+INSTALL ${card.title}${tag} → ${sys} (cost ${card.cost}+${card.installCost}) — ${card.installEffect ?? ''}` });
+          }
+        }
+      });
     });
   }
 
@@ -200,6 +282,79 @@ function enumerateTopLevel(state: GameState, player: Player): Move[] {
     });
   }
 
+  // v4: activated install/gear abilities (USE_INSTALL_ABILITY)
+  for (const src of activatedSources(player)) {
+    const left = usesLeft(player, src);
+    if (left !== undefined && left <= 0) continue;
+    const base = { type: 'USE_INSTALL_ABILITY' as const, system: src.system, source: src.source };
+    const name = `${src.title}${src.source === 'gear' ? ' [gear]' : ''}`;
+    const usesTag = left === undefined ? '' : ` [${left} use${left > 1 ? 's' : ''} left]`;
+    switch (src.activated.kind) {
+      case 'reallocate': {
+        const budget = src.activated.amount ?? 1;
+        for (const from of SYSTEMS) {
+          if (player.currentPower[from] <= 0) continue;
+          for (const to of SYSTEMS) {
+            if (to === from) continue;
+            const amount = Math.min(budget, player.currentPower[from]);
+            const action: GameAction = { ...base, reallocations: [{ from, to, amount }] };
+            if (isLegal(state, action)) {
+              moves.push({ action, label: `USE ${name}: reallocate ${amount}⚡ ${from} → ${to}${usesTag}` });
+            }
+          }
+        }
+        break;
+      }
+      case 'moveToPlayerLocation': {
+        for (const t of state.players) {
+          if (t.id === player.id || t.location === player.location) continue;
+          const action: GameAction = { ...base, targetPlayerId: t.id };
+          if (isLegal(state, action)) {
+            moves.push({ action, label: `USE ${name}: jump to ${t.name} @L${t.location}${usesTag}` });
+          }
+        }
+        break;
+      }
+      case 'weaponsToCredits': {
+        const max = Math.min(src.activated.amount ?? 2, player.currentPower.weapons);
+        for (let amt = 1; amt <= max; amt++) {
+          const action: GameAction = { ...base, convertAmount: amt };
+          if (isLegal(state, action)) {
+            moves.push({ action, label: `USE ${name}: convert ${amt}⚡ Weapons → ${amt} credit${amt > 1 ? 's' : ''}${usesTag}` });
+          }
+        }
+        break;
+      }
+      case 'discardForPower': {
+        for (const c of player.hand) {
+          const action: GameAction = { ...base, discardCardInstanceId: c.instanceId };
+          if (isLegal(state, action)) {
+            moves.push({ action, label: `USE ${name}: discard ${c.title}${c.type === 'hazard' ? ' (hazard)' : ''} → +${src.activated.amount ?? 1}⚡ (choice)${usesTag}` });
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  // v4: captain reallocate (USE_CAPTAIN_ABILITY — Technologist)
+  {
+    const budget = player.captain.ability.reallocatePerTurn;
+    if (budget && !player.usedCaptainReallocate) {
+      for (const from of SYSTEMS) {
+        if (player.currentPower[from] <= 0) continue;
+        for (const to of SYSTEMS) {
+          if (to === from) continue;
+          const amount = Math.min(budget, player.currentPower[from]);
+          const action: GameAction = { type: 'USE_CAPTAIN_ABILITY', reallocations: [{ from, to, amount }] };
+          if (isLegal(state, action)) {
+            moves.push({ action, label: `CAPTAIN ${player.captain.name}: reallocate ${amount}⚡ ${from} → ${to} (once/turn)` });
+          }
+        }
+      }
+    }
+  }
+
   // Clear hazards in hand
   for (const c of player.hand) {
     if (c.type !== 'hazard') continue;
@@ -214,9 +369,12 @@ function enumerateTopLevel(state: GameState, player: Player): Move[] {
   return moves;
 }
 
-// Enumerate the discrete choices for the active pending action.
-function enumeratePending(state: GameState, player: Player): Move[] {
+// Enumerate the discrete choices for the active pending action. The decision
+// belongs to pendingAction.playerId — not always the current player (interaction
+// pendings like forceDiscard/choosePowerLoss are resolved by the TARGET).
+function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
   const p = state.pendingAction!;
+  const player = state.players.find(pl => pl.id === p.playerId) ?? currentPlayer;
   const d: any = p.data ?? {};
   const rp = (choice: unknown, label: string): Move => ({ action: { type: 'RESOLVE_PENDING', choice }, label });
   const moves: Move[] = [];
@@ -267,28 +425,48 @@ function enumeratePending(state: GameState, player: Player): Move[] {
 
     case 'draw3keep1': {
       const cards: CardInstance[] = d.cards ?? [];
-      cards.forEach((c, i) => moves.push(rp(i, `Keep ${c.title}`)));
+      const keepCount = d.amount ?? 1;
+      if (keepCount <= 1) {
+        cards.forEach((c, i) => moves.push(rp(i, `Keep ${c.title}`)));
+      } else {
+        // Strategist: draw 4 keep 2 — choice is an ARRAY of indices
+        const combos = kCombinations(cards.map((_, i) => i), Math.min(keepCount, cards.length));
+        for (const combo of combos) {
+          moves.push(rp(combo, `Keep ${combo.map(i => cards[i].title).join(' + ')}`));
+        }
+      }
       if (moves.length === 0) moves.push(rp(0, 'Keep card'));
       return moves;
     }
 
     case 'trashCard': {
-      const trashable = [...player.hand, ...player.discard];
+      const trashable = d.source === 'hand' ? player.hand
+        : d.source === 'discard' ? player.discard
+        : [...player.hand, ...player.discard];
       for (const c of trashable) moves.push(rp(c.instanceId, `Trash ${c.title}${c.type === 'hazard' ? ' (hazard)' : ''}`));
       if (!d.mandatory) moves.push(rp(null, 'Skip (trash nothing)'));
+      if (moves.length === 0) moves.push(rp(null, 'Nothing to trash'));
       return moves;
     }
 
     case 'forceDiscard': {
       const amount = d.amount ?? 1;
-      const hand = player.hand.filter(c => c.type !== 'hazard');
+      // Hazard clear-cost payment: any hand card EXCEPT the hazard being cleared.
+      // Regular interaction discards: non-hazard hand cards.
+      const clearingId = d.interactionType === 'hazardClearDiscard' ? d.card?.instanceId : undefined;
+      const hand = clearingId
+        ? player.hand.filter(c => c.instanceId !== clearingId)
+        : player.hand.filter(c => c.type !== 'hazard');
       if (amount === 1) {
-        for (const c of hand) moves.push(rp(c.instanceId, `Discard ${c.title}`));
+        for (const c of hand) moves.push(rp(c.instanceId, `Discard ${c.title}${c.type === 'hazard' ? ' (hazard)' : ''}`));
         if (hand.length === 0) moves.push(rp(null, 'Nothing to discard'));
       } else {
-        // v1: offer lowest-N-by-title default; multi-select is rare.
-        const ids = hand.slice(0, amount).map(c => c.instanceId);
-        moves.push(rp(ids, `Discard ${amount}: ${hand.slice(0, amount).map(c => c.title).join(', ') || '(none)'}`));
+        // Multi-discard: choice is an ARRAY of instanceIds. Enumerate combinations (capped).
+        const combos = kCombinations(hand, Math.min(amount, hand.length)).slice(0, 20);
+        for (const combo of combos) {
+          moves.push(rp(combo.map(c => c.instanceId), `Discard ${combo.map(c => c.title).join(' + ')}`));
+        }
+        if (combos.length === 0) moves.push(rp(hand.map(c => c.instanceId), `Discard all ${hand.length} (not enough cards)`));
       }
       return moves;
     }
@@ -351,6 +529,83 @@ function enumeratePending(state: GameState, player: Player): Move[] {
       return moves;
     }
 
+    // ── v4 pendings ────────────────────────────────────────────────────────
+
+    case 'reallocatePower': {
+      // Remote Uplink play: choice = PowerReallocation[] (or null to skip)
+      const budget = d.amount ?? 1;
+      moves.push(rp(null, 'Skip (no reallocation)'));
+      for (const from of SYSTEMS) {
+        if (player.currentPower[from] <= 0) continue;
+        for (const to of SYSTEMS) {
+          if (to === from) continue;
+          const amount = Math.min(budget, player.currentPower[from]);
+          moves.push(rp([{ from, to, amount }], `Reallocate ${amount}⚡ ${from} → ${to}`));
+        }
+      }
+      return moves;
+    }
+
+    case 'chooseDiscardPile': {
+      // Echo Engine: choice = playerId whose discard TOP to copy (or null to skip)
+      const ids: number[] = d.targetPlayerIds ?? state.players
+        .filter(pl => pl.discard.length > 0 && pl.discard[pl.discard.length - 1].type !== 'hazard')
+        .map(pl => pl.id);
+      for (const id of ids) {
+        const t = state.players.find(pl => pl.id === id)!;
+        const top = t.discard[t.discard.length - 1];
+        moves.push(rp(id, `Copy ${top?.title ?? '(empty)'} from ${t.name}'s discard`));
+      }
+      moves.push(rp(null, 'Skip (copy nothing)'));
+      return moves;
+    }
+
+    case 'giveHazardUpTo': {
+      // Chain Reaction: choice = playerId to hit (or null to stop). Engine re-prompts
+      // while targets+hazards remain; data.remaining / alreadyTargeted track progress.
+      const already: number[] = d.alreadyTargeted ?? [];
+      const ids: number[] = (d.targetPlayerIds ?? state.players.filter(pl => pl.id !== player.id).map(pl => pl.id))
+        .filter((id: number) => !already.includes(id));
+      for (const id of ids) {
+        const t = state.players.find(pl => pl.id === id)!;
+        const bonus = d.powerPerHazard ? ` (+${d.powerPerHazard}⚡ to you)` : '';
+        moves.push(rp(id, `Give hazard to ${t.name} @L${t.location}${bonus} [${d.remaining ?? 1} left]`));
+      }
+      moves.push(rp(null, 'Stop giving hazards'));
+      return moves;
+    }
+
+    case 'buyDestination': {
+      // Express Lane / Refit Contract: where does the bought card go?
+      const dests: Array<'deck' | 'discard' | 'hand'> = d.destinations ?? ['discard'];
+      const title = d.boughtCard?.title ?? d.cardTitle ?? 'card';
+      const desc: Record<string, string> = { deck: 'on TOP of deck (draw it soon)', hand: 'to HAND (usable now)', discard: 'to discard (normal)' };
+      for (const dest of dests) moves.push(rp(dest, `Put ${title} ${desc[dest] ?? dest}`));
+      return moves;
+    }
+
+    case 'clearOwnHazardFree': {
+      // Salvage Rig play: choice = hazard instanceId to clear free (or null to skip)
+      for (const c of player.hand) {
+        if (c.type !== 'hazard') continue;
+        moves.push(rp(c.instanceId, `Clear ${c.title} for FREE — ${(c as any).effect}`));
+      }
+      moves.push(rp(null, 'Skip (clear nothing)'));
+      return moves;
+    }
+
+    case 'installChoice': {
+      // Efficient Routing install: choice = index into the install's installChoice options
+      let options: any[] | undefined;
+      for (const s of SYSTEMS) {
+        const inst = (player.installations as any)[s];
+        if (inst && inst.type === 'action' && inst.title === d.cardTitle) options = inst.installData?.installChoice;
+      }
+      (options ?? []).forEach((opt, i) => moves.push(rp(i, `${d.cardTitle} option ${i}: ${JSON.stringify(opt)}`)));
+      if (moves.length === 0) moves.push(rp(0, `Take ${d.cardTitle ?? 'install'} option 0`));
+      return moves;
+    }
+
     default:
       return [rp(null, `Resolve pending (${p.type})`)];
   }
@@ -392,7 +647,27 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
   L.push(`  Fame ${player.fame} | Credits ${player.credits} | Location ${player.location} (${ZONE_MAP[player.location]}) | Power ${fmtPower(player.currentPower)} | Free moves available: ${player.movesRemaining ?? 0}`);
   const installs = SYSTEMS.filter(s => (player.installations as any)[s])
     .map(s => `${s}=${(player.installations as any)[s].title}`);
-  L.push(`  Installs: ${installs.length ? installs.join(', ') : '(none)'} | Hand ${player.hand.length} | Deck ${player.deck.length} | Discard ${player.discard.length} | Hazards in cards ${player.hazardsInDeck ?? 0}`);
+  const gears = SYSTEMS.filter(s => (player.gearInstallations as any)?.[s])
+    .map(s => `${s}=${(player.gearInstallations as any)[s].title}`);
+  L.push(`  Installs: ${installs.length ? installs.join(', ') : '(none)'}${gears.length ? ` | Gear: ${gears.join(', ')}` : ''} | Hand ${player.hand.length} | Deck ${player.deck.length} | Discard ${player.discard.length} | Hazards in cards ${player.hazardsInDeck ?? 0}`);
+
+  // v4: activated abilities + captain reallocate + install perks
+  {
+    const acts = activatedSources(player).map(src => {
+      const left = usesLeft(player, src);
+      return `${src.title}${src.source === 'gear' ? ' [gear]' : ''} (${src.activated.kind}${left === undefined ? ', unlimited' : `, ${left} left`})`;
+    });
+    if (acts.length) L.push(`  Activated abilities: ${acts.join(' · ')}`);
+    const reallocBudget = player.captain.ability.reallocatePerTurn;
+    if (reallocBudget) {
+      L.push(`  Captain reallocate: up to ${reallocBudget}⚡ — ${player.usedCaptainReallocate ? 'USED this turn' : 'available'}`);
+    }
+    const perks: string[] = [];
+    if (hasInstallFlag(player, 'buyFromAnyStation')) perks.push('Market Insider: buy at ANY station remotely');
+    if (hasInstallFlag(player, 'completeAdjacentMissions')) perks.push('Remote Ops: complete missions at adjacent locations');
+    if (hasInstallFlag(player, 'peekAdjacentMissions')) perks.push('Survey Probes: adjacent face-down missions visible below');
+    if (perks.length) L.push(`  Perks: ${perks.join(' · ')}`);
+  }
 
   // Hand
   L.push('  Hand:');
@@ -412,8 +687,9 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
     const tm = state.trackMissions[loc];
     const here = loc === player.location ? ' ←you' : '';
     const station = (STATION_LOCATIONS as readonly number[]).includes(loc) ? ' [station]' : '';
-    if (tm?.mission && (tm.revealed || cfg.revealMissions)) {
-      const tag = tm.revealed ? '' : ' (not yet visited — travel here to complete)';
+    const peeked = !tm?.revealed && hasInstallFlag(player, 'peekAdjacentMissions') && Math.abs(loc - player.location) === 1;
+    if (tm?.mission && (tm.revealed || cfg.revealMissions || peeked)) {
+      const tag = tm.revealed ? '' : peeked ? ' (peeked via Survey Probes — still face-down)' : ' (not yet visited — travel here to complete)';
       L.push(`    L${loc}${station}: ${missionLine(tm.mission)}${tag}${here}`);
     } else if (tm && !tm.revealed) {
       L.push(`    L${loc}${station}: (mission hidden — reveal by visiting)${here}`);
@@ -422,19 +698,34 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
     }
   }
 
-  // Market at current station
-  if ((STATION_LOCATIONS as readonly number[]).includes(player.location)) {
-    L.push(`  Market @ station ${player.location}:`);
-    const stacks = state.marketStacks[player.location as 1 | 3 | 5] ?? [];
-    stacks.forEach((st: any, i: number) => {
-      if (!st.revealed) { L.push(`    stack#${i}: (unrevealed)`); return; }
-      const top = st.cards[0];
-      const inst = top && top.installCost !== undefined ? `, install +${top.installCost}` : '';
-      L.push(`    stack#${i}: ${top ? `${top.title} (buy ${top.cost}${inst}, T${top.tier}, ${top.system}) — ${top.effect}` : '(empty)'}`);
-    });
-    const fameSlot = (state as any).fameMarket?.[player.location];
-    if (fameSlot && fameSlot.card) {
-      L.push(`    FAME CARD: ${fameSlot.card.title} — ${fameSlot.card.cost}cr → +${fameSlot.card.fame} Fame [${fameSlot.remaining} left]`);
+  // Markets: current station, plus every station with Market Insider installed.
+  // v4 rule: ANY card of a revealed stack is buyable, so list the whole stack.
+  {
+    const marketStations: number[] = (STATION_LOCATIONS as readonly number[]).includes(player.location) ? [player.location] : [];
+    if (hasInstallFlag(player, 'buyFromAnyStation')) {
+      for (const st of STATION_LOCATIONS as readonly number[]) if (!marketStations.includes(st)) marketStations.push(st);
+    }
+    for (const stn of marketStations) {
+      L.push(`  Market @ station ${stn}${stn !== player.location ? ' (remote — Market Insider)' : ''}:`);
+      const stacks = (state.marketStacks as any)[stn] ?? [];
+      stacks.forEach((st: any, i: number) => {
+        if (!st.revealed) { L.push(`    stack#${i}: (unrevealed)`); return; }
+        if (st.cards.length === 0) { L.push(`    stack#${i}: (empty)`); return; }
+        const counts = new Map<string, { card: any; n: number }>();
+        for (const c of st.cards) {
+          const e = counts.get(c.title);
+          if (e) e.n++; else counts.set(c.title, { card: c, n: 1 });
+        }
+        const parts = [...counts.values()].map(({ card: c, n }) => {
+          const inst = c.installCost !== undefined ? `, install +${c.installCost}` : '';
+          return `${c.title}${n > 1 ? ` ×${n}` : ''} (buy ${c.cost}${inst}, T${c.tier}, ${c.system}) — ${c.effect}`;
+        });
+        L.push(`    stack#${i}: ${parts.join(' | ')}`);
+      });
+      const fameSlot = (state as any).fameMarket?.[stn];
+      if (fameSlot && fameSlot.card) {
+        L.push(`    FAME CARD: ${fameSlot.card.title} — ${fameSlot.card.cost}cr → +${fameSlot.card.fame} Fame [${fameSlot.remaining} left]`);
+      }
     }
   }
 
@@ -447,7 +738,9 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
 
   // Pending action context
   if (state.pendingAction) {
-    L.push(`  ⏳ PENDING DECISION: ${state.pendingAction.type}${state.pendingAction.data?.cardTitle ? ` (${state.pendingAction.data.cardTitle})` : ''}`);
+    const pp = state.players.find(pl => pl.id === state.pendingAction!.playerId);
+    const who = pp && pp.id !== player.id ? ` — decided by ${pp.name}` : '';
+    L.push(`  ⏳ PENDING DECISION: ${state.pendingAction.type}${state.pendingAction.data?.cardTitle ? ` (${state.pendingAction.data.cardTitle})` : ''}${who}`);
   }
 
   // Menu
@@ -670,14 +963,16 @@ function rejectReason(state: GameState, player: Player, action: GameAction): str
   const stacks = state.marketStacks[player.location as 1 | 3 | 5] as any;
   switch (action.type) {
     case 'BUY_CARD': {
-      const c = stacks?.[action.stackIndex]?.cards?.[0];
-      if (!c) return 'no revealed card in that stack';
+      const st = action.station ? (state.marketStacks as any)[action.station] : stacks;
+      const c = st?.[action.stackIndex]?.cards?.[action.cardIndex ?? 0];
+      if (!c) return 'no revealed card at that stack/index';
       const cost = Math.max(0, c.cost - player.buyDiscount);
       return player.credits < cost ? `need ${cost} credits, have ${player.credits}` : `not buyable here`;
     }
     case 'BUY_AND_INSTALL': {
-      const c = stacks?.[action.stackIndex]?.cards?.[0];
-      if (!c) return 'no revealed card in that stack';
+      const st = action.station ? (state.marketStacks as any)[action.station] : stacks;
+      const c = st?.[action.stackIndex]?.cards?.[action.cardIndex ?? 0];
+      if (!c) return 'no revealed card at that stack/index';
       const total = Math.max(0, c.cost - player.buyDiscount) + Math.max(0, (c.installCost ?? 0) - player.installDiscount);
       return player.credits < total ? `need ${total} credits (buy ${c.cost} + install ${c.installCost}), have ${player.credits}` : 'not installable/buyable here';
     }
@@ -706,16 +1001,54 @@ function findHandCard(player: Player, title: string, wantHazard = false): CardIn
     && (c.title.toLowerCase() === t || c.title.toLowerCase().includes(t)));
 }
 
-function findMarketStack(state: GameState, player: Player, title: string): number {
+/** Find a card by title in ANY revealed stack at your station — or any station with Market Insider (v4). */
+function findMarketCard(state: GameState, player: Player, title: string):
+  { station: 1 | 3 | 5; stackIndex: number; cardIndex: number; card: ActionCard & { instanceId: string } } | null {
   const t = title.toLowerCase();
-  const stacks = state.marketStacks[player.location as 1 | 3 | 5] ?? [];
-  return stacks.findIndex((s: any) => s.revealed && s.cards[0] && s.cards[0].title.toLowerCase().includes(t));
+  const stations: number[] = (STATION_LOCATIONS as readonly number[]).includes(player.location) ? [player.location] : [];
+  if (hasInstallFlag(player, 'buyFromAnyStation')) {
+    for (const st of STATION_LOCATIONS as readonly number[]) if (!stations.includes(st)) stations.push(st);
+  }
+  for (const st of stations) {
+    const stacks = (state.marketStacks as any)[st] ?? [];
+    for (let stackIndex = 0; stackIndex < stacks.length; stackIndex++) {
+      const stack = stacks[stackIndex];
+      if (!stack.revealed) continue;
+      const cardIndex = stack.cards.findIndex((c: any) => c.title.toLowerCase().includes(t));
+      if (cardIndex >= 0) return { station: st as 1 | 3 | 5, stackIndex, cardIndex, card: stack.cards[cardIndex] };
+    }
+  }
+  return null;
+}
+
+function parseSys(s: string | undefined): SystemType | undefined {
+  if (!s) return undefined;
+  const low = s.toLowerCase();
+  if (SYSTEMS.includes(low as SystemType)) return low as SystemType;
+  return SYS_FROM_ABBR[low] ?? SYS_FROM_ABBR[low[0]];
+}
+
+/** Parse "w>c=1,e>l" into reallocations; amount defaults to defaultAmount per step. */
+function parseReallocs(payload: string | undefined, defaultAmount: number): PowerReallocation[] | undefined {
+  if (!payload) return undefined;
+  const out: PowerReallocation[] = [];
+  for (const part of payload.split(',')) {
+    const m = part.trim().match(/^(\w+)>(\w+)(?:=(\d+))?$/);
+    if (!m) continue;
+    const from = parseSys(m[1]);
+    const to = parseSys(m[2]);
+    if (!from || !to) continue;
+    out.push({ from, to, amount: m[3] ? parseInt(m[3], 10) : defaultAmount });
+  }
+  return out.length ? out : undefined;
 }
 
 // Execute a turn as a sequence of intent steps. Grammar (one per arg):
-//   play:Title[:w=1,c=1]   install:Title:system   buy:Title   buyinstall:Title:system
-//   complete[:credits|power|system]   move:fwd|back   activate:system[:abilityIndex]
-//   reveal:stackIndex   clear:HazardTitle   end
+//   play:Title[:w=1,c=1]   install:Title[:system]   buy:Title   buyinstall:Title[:system]
+//   complete[:credits|power|system]   complete:<loc>[:hint]   move:fwd|back
+//   activate:system[:abilityIndex]   reveal:stackIndex   clear:HazardTitle   buyfame
+//   reallocate:<from>:<to>[:<amount>]   useinstall:<system>[:gear][:payload]   end
+// (see the file header for useinstall payload forms per ability kind)
 function cmdDo(steps: string[]) {
   const engine = loadEngine();
   for (const step of steps) {
@@ -745,25 +1078,90 @@ function cmdDo(steps: string[]) {
         break;
       }
       case 'buy': {
-        const si = findMarketStack(state, player, rest[0]);
-        if (si < 0) { console.error(`  buy: no revealed market card "${rest[0]}" here`); continue; }
-        action = { type: 'BUY_CARD', stackIndex: si, cardIndex: 0 };
+        const found = findMarketCard(state, player, rest[0]);
+        if (!found) { console.error(`  buy: no revealed market card "${rest[0]}" reachable`); continue; }
+        action = { type: 'BUY_CARD', stackIndex: found.stackIndex, cardIndex: found.cardIndex,
+          ...(found.station !== player.location ? { station: found.station } : {}) };
         break;
       }
       case 'buyinstall': {
-        const si = findMarketStack(state, player, rest[0]);
-        if (si < 0) { console.error(`  buyinstall: no revealed market card "${rest[0]}" here`); continue; }
-        const stacks = state.marketStacks[player.location as 1 | 3 | 5] as any;
-        const sys = (rest[1] as SystemType) || (stacks[si].cards[0].system ?? 'weapons');
-        action = { type: 'BUY_AND_INSTALL', stackIndex: si, cardIndex: 0, targetSystem: sys };
+        const found = findMarketCard(state, player, rest[0]);
+        if (!found) { console.error(`  buyinstall: no revealed market card "${rest[0]}" reachable`); continue; }
+        const sys = parseSys(rest[1]) ?? ((found.card.system ?? 'weapons') as SystemType);
+        action = { type: 'BUY_AND_INSTALL', stackIndex: found.stackIndex, cardIndex: found.cardIndex, targetSystem: sys,
+          ...(found.station !== player.location ? { station: found.station } : {}) };
         break;
       }
-      case 'complete': action = { type: 'COMPLETE_MISSION' }; hint = rest[0]; break;
+      case 'complete': {
+        // complete[:credits|power|system]  or  complete:<loc>[:hint] (adjacent, via Remote Ops)
+        const loc = /^\d+$/.test(rest[0] ?? '') ? parseInt(rest[0], 10) : undefined;
+        action = loc !== undefined ? { type: 'COMPLETE_MISSION', location: loc } : { type: 'COMPLETE_MISSION' };
+        hint = loc !== undefined ? rest[1] : rest[0];
+        break;
+      }
       case 'move': action = { type: 'MOVE', direction: /(-|back|b)/i.test(rest[0] ?? 'fwd') ? -1 : 1 }; break;
       case 'activate': action = { type: 'ACTIVATE_SYSTEM', system: rest[0] as SystemType, abilityIndex: parseInt(rest[1] ?? '0', 10) }; break;
       case 'buyfame': action = { type: 'BUY_FAME_CARD' }; break;
       case 'reveal': action = { type: 'REVEAL_STACK', station: player.location as 1 | 3 | 5, stackIndex: parseInt(rest[0], 10) }; break;
-      case 'clear': { const h = findHandCard(player, rest[0], true); if (h) action = { type: 'CLEAR_HAZARD', hazardInstanceId: h.instanceId }; break; }
+      case 'clear': { const h = findHandCard(player, rest[0], true); if (h) action = { type: 'CLEAR_HAZARD', hazardInstanceId: h.instanceId }; else console.error(`  clear: no hazard "${rest[0]}" in hand`); break; }
+      case 'reallocate': {
+        // USE_CAPTAIN_ABILITY (Technologist): reallocate:<from>:<to>[:<amount>]
+        const from = parseSys(rest[0]);
+        const to = parseSys(rest[1]);
+        if (!from || !to) { console.error(`  reallocate: usage reallocate:<from>:<to>[:<amount>]`); continue; }
+        const budget = player.captain.ability.reallocatePerTurn ?? 0;
+        const amount = rest[2] ? parseInt(rest[2], 10) : Math.min(budget || 1, player.currentPower[from]);
+        action = { type: 'USE_CAPTAIN_ABILITY', reallocations: [{ from, to, amount }] };
+        break;
+      }
+      case 'useinstall': {
+        // USE_INSTALL_ABILITY: useinstall:<system>[:gear][:payload]
+        const sys = parseSys(rest[0]);
+        if (!sys) { console.error(`  useinstall: usage useinstall:<system>[:gear][:payload]`); continue; }
+        let pi = 1;
+        let source: 'installation' | 'gear' = 'installation';
+        if (rest[1] === 'gear') { source = 'gear'; pi = 2; }
+        const payload = rest.slice(pi).join(':') || undefined;
+        const src = activatedSources(player).find(a => a.system === sys && a.source === source);
+        if (!src) { console.error(`  useinstall: no activated ${source} ability on ${sys}`); continue; }
+        const base = { type: 'USE_INSTALL_ABILITY' as const, system: sys, source };
+        switch (src.activated.kind) {
+          case 'reallocate': {
+            const budget = src.activated.amount ?? 1;
+            let reallocations = parseReallocs(payload, budget);
+            if (!reallocations) {
+              // default: move budget⚡ from the highest-power system to the lowest
+              const byPower = [...SYSTEMS].sort((a, b) => player.currentPower[b] - player.currentPower[a]);
+              const from = byPower[0], to = byPower[byPower.length - 1];
+              reallocations = [{ from, to, amount: Math.min(budget, player.currentPower[from]) }];
+            }
+            action = { ...base, reallocations };
+            break;
+          }
+          case 'moveToPlayerLocation': {
+            const t = payload
+              ? state.players.find(pl => pl.id === parseInt(payload, 10) || pl.name.toLowerCase().includes(payload.toLowerCase()))
+              : state.players.find(pl => pl.id !== player.id && pl.location !== player.location);
+            if (!t) { console.error(`  useinstall: no target player "${payload ?? ''}"`); continue; }
+            action = { ...base, targetPlayerId: t.id };
+            break;
+          }
+          case 'weaponsToCredits':
+            action = { ...base, ...(payload ? { convertAmount: parseInt(payload, 10) } : {}) };
+            break;
+          case 'discardForPower': {
+            const c = payload ? player.hand.find(h => h.title.toLowerCase().includes(payload.toLowerCase()))
+              : player.hand.find(h => h.type === 'starter') ?? player.hand[0];
+            if (!c) { console.error(`  useinstall: no hand card${payload ? ` "${payload}"` : ''} to discard`); continue; }
+            action = { ...base, discardCardInstanceId: c.instanceId };
+            break;
+          }
+          default:
+            console.error(`  useinstall: unknown ability kind ${src.activated.kind}`);
+            continue;
+        }
+        break;
+      }
       case 'end': action = { type: 'END_TURN' }; break;
       default: console.error(`  unknown step: ${step}`); continue;
     }
