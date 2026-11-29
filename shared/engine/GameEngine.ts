@@ -2387,6 +2387,12 @@ export class GameEngine {
     // Check credits
     if (cost.credits && player.credits < cost.credits) return false;
 
+    // Check discard cost: need enough OTHER cards in hand to discard
+    if (cost.discard) {
+      const otherCards = player.hand.filter(c => c.instanceId !== hazardInstanceId).length;
+      if (otherCards < cost.discard) return false;
+    }
+
     // Check power requirements
     if (cost.power) {
       for (const system of SYSTEMS) {
@@ -2430,6 +2436,23 @@ export class GameEngine {
         },
       };
       return true; // Wait for player to choose systems
+    }
+
+    // Discard costs must actually be paid: if the caller didn't pre-select
+    // the discards, prompt for them (pre-fix, CLEAR_HAZARD carried no discard
+    // selection and these hazards cleared for free).
+    if (cost.discard && (!discardCardIds || discardCardIds.length < cost.discard)) {
+      this.state.pendingAction = {
+        type: 'forceDiscard',
+        playerId: player.id,
+        data: {
+          amount: cost.discard,
+          cardTitle: hazard.title,
+          card: hazard,
+          interactionType: 'hazardClearDiscard',
+        },
+      };
+      return true; // Wait for the player to choose which cards to pitch
     }
 
     // Complete the clear immediately for other cost types
@@ -2483,16 +2506,26 @@ export class GameEngine {
     // v4: Salvage Rig install — when you clear a hazard: +1⚡
     this.fireInstallTriggers(player, 'onClearHazard');
 
-    // Pass on clear
+    // Pass on clear: THE CLEARED CARD itself goes to a player at your location
+    // (pre-fix it was shuffled to the deck bottom and a random deck hazard was
+    // given instead). With no one at your location it returns to the deck.
     if (hazardCard.passOnClear) {
-      // Need to select target - set pending action
-      this.state.pendingAction = {
-        type: 'targetPlayer',
-        playerId: player.id,
-        data: { cardTitle: hazard.title, card: hazard },
-      };
-      // The hazard goes back to deck instead of being removed
-      this.state.hazardDeck.unshift(hazard);
+      const targets = this.state.players.filter(p => p.id !== player.id && p.location === player.location);
+      if (targets.length > 0) {
+        this.state.pendingAction = {
+          type: 'targetPlayer',
+          playerId: player.id,
+          data: {
+            cardTitle: hazard.title,
+            card: hazard,
+            source: 'passOnClear',
+            targetPlayerIds: targets.map(p => p.id),
+          },
+        };
+      } else {
+        this.state.hazardDeck.unshift(hazard);
+        this.log(`  No one at location ${player.location} — ${hazard.title} returns to the hazard deck`, 'info');
+      }
     }
 
     return true;
@@ -3730,6 +3763,27 @@ export class GameEngine {
               break;
             }
 
+            // Pass-on-clear: hand over THE cleared hazard card itself
+            if (pending.data?.source === 'passOnClear' && pending.data.card) {
+              const passed = pending.data.card;
+              if (target.location !== player.location) {
+                this.log(`Target not at same location`, 'info');
+                this.state.hazardDeck.unshift(passed);
+                break;
+              }
+              if (this.tryBlockHazard(target)) {
+                this.state.hazardDeck.unshift(passed); // blocked — back to the deck
+                break;
+              }
+              target.discard.push(passed);
+              target.hazardsInDeck++;
+              player.hazardsGivenThisTurn++;
+              this.stats?.onHazardGiven(player.id, target.id);
+              this.log(`${player.name} passes the cleared ${passed.title} to ${target.name}`, 'hazard');
+              this.fireGiveHazardTriggers(player, target);
+              break;
+            }
+
             // Default behavior: giveHazard — validate location for non-anywhere sources
             if (pending.data?.source !== 'giveHazardAnywhere' && target.location !== player.location) {
               this.log(`Target not at same location`, 'info');
@@ -3767,6 +3821,10 @@ export class GameEngine {
           }
         } else {
           this.log(`${player.name} cancelled the ability`, 'info');
+          // Pass-on-clear cancelled: the cleared hazard returns to the deck
+          if (pending.data?.source === 'passOnClear' && pending.data.card) {
+            this.state.hazardDeck.unshift(pending.data.card);
+          }
         }
         break;
       }
@@ -3776,13 +3834,37 @@ export class GameEngine {
       case 'forceDiscard': {
         // Player/opponent chose card(s) to discard from their hand
         const discardIds = Array.isArray(choice) ? choice as string[] : [choice as string];
+
+        // v4 fix: discards paying a hazard's clear cost may not include the
+        // hazard being cleared itself
+        const clearingHazardId = pending.data?.interactionType === 'hazardClearDiscard'
+          ? pending.data?.card?.instanceId
+          : undefined;
+
+        let discardedCount = 0;
         for (const cardId of discardIds) {
+          if (clearingHazardId && cardId === clearingHazardId) continue;
           const idx = player.hand.findIndex(c => c.instanceId === cardId);
           if (idx >= 0) {
             const [discarded] = player.hand.splice(idx, 1);
             player.discard.push(discarded);
+            discardedCount++;
             this.log(`${player.name} discarded ${discarded.title}`, 'action');
           }
+        }
+
+        // Hazard-clear payment: once the discards are paid, finish the clear
+        if (clearingHazardId) {
+          const required = pending.data?.amount ?? 1;
+          if (discardedCount >= required) {
+            this.state.pendingAction = null;
+            this.completeClearHazard(player, clearingHazardId);
+            // completeClearHazard may set its own pending (pass-on-clear)
+            if (this.state.pendingAction) return true;
+          } else {
+            this.log(`Not enough cards discarded — ${pending.data?.cardTitle} stays`, 'info');
+          }
+          break;
         }
         // Apply deferred effects (mayDiscardToDraw: draw after discard)
         if (pending.data?.deferredEffects?.draw) {

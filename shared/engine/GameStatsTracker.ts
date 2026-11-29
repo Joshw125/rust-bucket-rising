@@ -157,8 +157,9 @@ export class GameStatsTracker {
 
     const snapshot = this.turnStartSnapshots.get(player.id);
 
-    // Credits gained = credits remaining + credits spent (since credits start at 0)
-    stats.creditsGained = player.credits + stats.creditsSpent;
+    // Credits gained = credits remaining + credits spent − credits carried in
+    // (credits start at 0 for everyone except the Tycoon, who banks up to 3)
+    stats.creditsGained = Math.max(0, player.credits + stats.creditsSpent - (snapshot?.credits ?? 0));
 
     // Power gained = (current power + power spent) - starting power
     if (snapshot) {

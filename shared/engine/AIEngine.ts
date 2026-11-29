@@ -537,6 +537,12 @@ export class AIEngine {
     // 6. Score installing cards from hand
     actions.push(...this.scoreInstallActions(state, player));
 
+    // 7. Score browsing a face-down market stack (one per turn)
+    actions.push(...this.scoreRevealActions(state, player));
+
+    // 8. Score buying fame cards (variant, when enabled)
+    actions.push(...this.scoreFameCardActions(state, player));
+
     // Sort by score descending
     actions.sort((a, b) => b.score - a.score);
 
@@ -812,6 +818,13 @@ export class AIEngine {
     return bestTarget;
   }
 
+  /** Expected fame of a face-down mission by zone (near 1-2, mid 3-4, deep 5-6). */
+  private expectedZoneFame(location: number): number {
+    if (location >= 5) return 5.5;
+    if (location >= 3) return 3.5;
+    return 2;
+  }
+
   private scoreMovingTo(state: GameState, player: Player, location: number): number {
     let score = 0;
 
@@ -833,6 +846,17 @@ export class AIEngine {
           score += 15;
         }
       }
+    } else if (trackMission && !trackMission.revealed) {
+      // Face-down mission: exploring is worth its expected fame. This is what
+      // keeps the AI moving once the near pool dries up — without it, the old
+      // AI camped L1 forever and games hit the turn cap.
+      score += this.expectedZoneFame(location) * 3;
+
+      // If NOTHING on the board is revealed and reachable, exploration is the
+      // only path to fame — push hard.
+      if (!this.findBestMissionTarget(state, player)) {
+        score += 15;
+      }
     }
 
     // Small bonus for stations (buying opportunities) - but missions are more important
@@ -841,6 +865,67 @@ export class AIEngine {
     }
 
     return score;
+  }
+
+  /**
+   * v4 market rule: once per turn at a station you may look through one
+   * face-down stack (it stays open for everyone). The AI browses when it's
+   * at a station with unopened stacks — information is nearly free, and
+   * without this the AI never sees a Tier 2/3 card in AI-only games.
+   */
+  private scoreRevealActions(state: GameState, player: Player): ScoredAction[] {
+    const actions: ScoredAction[] = [];
+
+    const station = player.location as 1 | 3 | 5;
+    if (station !== 3 && station !== 5) return actions;
+
+    // One browse per turn, across all stations (engine rule)
+    const alreadyBrowsed = ([1, 3, 5] as const).some(s => player.revealedStacksThisTurn[s] !== false);
+    if (alreadyBrowsed) return actions;
+
+    const stacks = state.marketStacks[station];
+    if (!stacks) return actions;
+
+    for (let stackIdx = 0; stackIdx < stacks.length; stackIdx++) {
+      const stack = stacks[stackIdx];
+      if (stack.revealed || stack.cards.length === 0) continue;
+
+      // Browsing is better when we have money to act on what we find
+      const score = (6 + Math.min(player.credits, 6)) * this.weights.buyPriority;
+      actions.push({
+        action: { type: 'REVEAL_STACK', station, stackIndex: stackIdx },
+        score,
+        reason: `Browse face-down stack ${stackIdx} at station ${station}`,
+      });
+      break; // one candidate is enough — stacks are interchangeable unknowns
+    }
+
+    return actions;
+  }
+
+  /** Fame cards (variant): pure credit→fame conversion, strong for econ builds. */
+  private scoreFameCardActions(state: GameState, player: Player): ScoredAction[] {
+    const actions: ScoredAction[] = [];
+    if (!state.fameMarketEnabled) return actions;
+
+    const station = player.location as 1 | 3 | 5;
+    if (station !== 1 && station !== 3 && station !== 5) return actions;
+
+    const slot = state.fameMarket[station];
+    if (!slot || slot.remaining <= 0 || player.credits < slot.card.cost) return actions;
+
+    // Worth more when the leftover credits would evaporate anyway
+    const leftover = player.credits - slot.card.cost;
+    let score = slot.card.fame * 6 * this.weights.creditValue;
+    if (leftover <= 2) score += 5;
+
+    actions.push({
+      action: { type: 'BUY_FAME_CARD' },
+      score,
+      reason: `Buy ${slot.card.title} (+${slot.card.fame} Fame)`,
+    });
+
+    return actions;
   }
 
   private scoreBuyActions(state: GameState, player: Player): ScoredAction[] {

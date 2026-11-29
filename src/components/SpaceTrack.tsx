@@ -15,10 +15,26 @@ import { STATION_LOCATIONS, STATION_ICONS, ZONE_MAP } from '@shared/data/constan
 export interface SpaceTrackProps {
   state: GameState;
   currentPlayerId: number;
+  /** The player whose eyes we render through (Survey Probes peeks). Defaults to currentPlayerId. */
+  viewer?: Player | null;
   onMove?: (direction: -1 | 1) => void;
   onSelectLocation?: (location: number) => void;
   onViewMission?: (mission: TrackMission) => void;
   compact?: boolean; // Mobile-friendly smaller rendering
+}
+
+/** v4 Survey Probes: the viewer may look at face-down missions at adjacent locations. */
+function getPeekedLocations(viewer: Player | null | undefined): Set<number> {
+  const peeked = new Set<number>();
+  if (!viewer) return peeked;
+  const hasProbes = (['weapons', 'computers', 'engines', 'logistics'] as const).some(sys => {
+    const install = viewer.installations[sys];
+    return install && install.type === 'action' && (install as { installData?: { peekAdjacentMissions?: boolean } }).installData?.peekAdjacentMissions;
+  });
+  if (!hasProbes) return peeked;
+  if (viewer.location - 1 >= 1) peeked.add(viewer.location - 1);
+  if (viewer.location + 1 <= 6) peeked.add(viewer.location + 1);
+  return peeked;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -72,6 +88,8 @@ interface TrackLocationProps {
   currentPlayerId: number;
   isStation: boolean;
   hasCurrentPlayer: boolean;
+  /** Face-down mission is visible to the viewer via Survey Probes. */
+  peeked?: boolean;
   onViewMission?: (mission: TrackMission) => void;
   compact?: boolean;
 }
@@ -84,6 +102,7 @@ function TrackLocation({
   currentPlayerId,
   isStation,
   hasCurrentPlayer,
+  peeked,
   onViewMission,
   compact,
 }: TrackLocationProps) {
@@ -155,14 +174,23 @@ function TrackLocation({
       <div className={compact ? 'mt-1' : 'mt-2'}>
         {mission ? (
           <div
-            className="cursor-pointer transition-transform hover:scale-105"
+            className="relative cursor-pointer transition-transform hover:scale-105"
             onClick={() => onViewMission?.(mission)}
           >
             <MissionCard
               mission={mission.mission}
               size={compact ? 'small' : 'large'}
-              showBack={!mission.revealed}
+              showBack={!mission.revealed && !peeked}
             />
+            {/* Survey Probes peek: face-down to the table, visible to you */}
+            {!mission.revealed && peeked && (
+              <div
+                className="absolute top-1 right-1 bg-slate-900/80 border border-computers rounded-full px-1.5 py-0.5 text-[10px] text-computers-light"
+                title="Survey Probes: only you can see this face-down mission"
+              >
+                👁
+              </div>
+            )}
           </div>
         ) : (
           <div className={clsx(
@@ -204,10 +232,15 @@ function ZoneLabel({ zone, compact }: { zone: 'near' | 'mid' | 'deep'; compact?:
 export function SpaceTrack({
   state,
   currentPlayerId,
+  viewer,
   onViewMission,
   compact,
 }: SpaceTrackProps) {
   const locations = [1, 2, 3, 4, 5, 6] as const;
+
+  // Survey Probes: which face-down missions the viewer may look at
+  const peekViewer = viewer ?? state.players.find(p => p.id === currentPlayerId);
+  const peekedLocations = getPeekedLocations(peekViewer);
 
   // Group players by location
   const playersByLocation: Record<number, Player[]> = {};
@@ -251,6 +284,7 @@ export function SpaceTrack({
                   currentPlayerId={currentPlayerId}
                   isStation={STATION_LOCATIONS.includes(loc as 1 | 3 | 5)}
                   hasCurrentPlayer={currentPlayer?.location === loc}
+                  peeked={peekedLocations.has(loc)}
                   onViewMission={onViewMission}
                   compact={compact}
                 />

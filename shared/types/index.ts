@@ -567,7 +567,7 @@ export interface PendingAction {
     cardTitle?: string;
     card?: CardInstance;
     cards?: CardInstance[];
-    source?: 'hand' | 'discard' | 'both' | 'giveHazardAtLocation' | 'giveHazardAnywhere' | 'passHazardFromHand';
+    source?: 'hand' | 'discard' | 'both' | 'giveHazardAtLocation' | 'giveHazardAnywhere' | 'passHazardFromHand' | 'passOnClear';
     hazards?: CardInstance[];
     mission?: MissionInstance;
     powerAmount?: number;

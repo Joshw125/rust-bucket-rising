@@ -258,12 +258,22 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
   const canRestart = canRestartTurn();
 
   // Check if can complete mission at current location (delegate to engine for single source of truth)
-  // TODO(v4): adjacent mission completion UI — when the player has an install with
-  // installData.completeAdjacentMissions (Remote Ops), offer a "Complete (Remote Ops)"
-  // option for revealed missions at adjacent locations via COMPLETE_MISSION { location }.
   const trackMission = gameState.trackMissions[currentPlayer.location];
   const missionRevealed = trackMission?.revealed;
   const meetsMissionRequirements = storeCanCompleteMission();
+
+  // v4 Remote Ops: complete revealed missions at ADJACENT locations
+  const hasRemoteOps = (['weapons', 'computers', 'engines', 'logistics'] as const).some(sys => {
+    const install = currentPlayer.installations[sys];
+    return install && install.type === 'action' &&
+      (install as { installData?: { completeAdjacentMissions?: boolean } }).installData?.completeAdjacentMissions;
+  });
+  const remoteOpsTargets = hasRemoteOps
+    ? [currentPlayer.location - 1, currentPlayer.location + 1].filter(loc =>
+        loc >= 1 && loc <= 6 &&
+        gameState.trackMissions[loc]?.revealed &&
+        storeCanCompleteMission(loc))
+    : [];
 
   // Build descriptive tooltip lines for mission button
   const getMissionTooltipLines = (): string[] => {
@@ -373,6 +383,18 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
       >
         🎯 Complete Mission
       </ActionButtonWithTooltip>
+
+      {/* v4 Remote Ops: complete adjacent missions without moving */}
+      {isMyTurn && remoteOpsTargets.map(loc => (
+        <button
+          key={loc}
+          className="px-3 py-2 rounded-lg font-semibold transition-all bg-computers hover:bg-computers-light text-white shadow-lg shadow-computers/20 text-sm"
+          onClick={() => storeCompleteMission(loc)}
+          title={`Remote Ops: complete "${gameState.trackMissions[loc]?.mission.title}" at location ${loc} as if you were there`}
+        >
+          📡 Complete @ {loc}
+        </button>
+      ))}
 
       {/* Market */}
       <button
@@ -2817,6 +2839,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                 <SpaceTrack
                   state={gameState}
                   currentPlayerId={currentPlayer.id}
+                  viewer={localPlayer}
                   onMove={move}
                   onViewMission={(tm) => viewMission(tm.mission)}
                   compact
@@ -3049,6 +3072,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
               <SpaceTrack
                 state={gameState}
                 currentPlayerId={currentPlayer.id}
+                viewer={localPlayer}
                 onMove={move}
                 onViewMission={(tm) => viewMission(tm.mission)}
               />

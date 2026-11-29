@@ -613,3 +613,84 @@ describe('v4 captain abilities', () => {
     engine.dispatch({ type: 'RESOLVE_PENDING', choice: { weapons: 1, computers: 0, engines: 0, logistics: 0 } });
   });
 });
+
+
+// -----------------------------------------------------------------------------
+// Hazard-clear cost enforcement (holistic-pass fixes)
+// -----------------------------------------------------------------------------
+
+describe('hazard clear costs (holistic fixes)', () => {
+  it('discard-cost hazards are NOT cleared for free (Scrambled Controls)', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+
+    const state = engine.getState();
+    const scrambled = state.hazardDeck.find(h => h.id === 'scrambled-controls')!;
+    state.hazardDeck.splice(state.hazardDeck.indexOf(scrambled), 1);
+    player.hand.push(scrambled);
+    player.hazardsInDeck = 1;
+
+    // With only 1 other card in hand, the 2-discard cost cannot be paid
+    const keep = player.hand.filter(c => c.instanceId !== scrambled.instanceId);
+    player.hand = [scrambled, keep[0]];
+    expect(engine.canClearHazard(player, scrambled.instanceId)).toBe(false);
+
+    // With enough cards, clearing prompts for the discards instead of being free
+    player.hand = [scrambled, keep[0], ...keep.slice(1, 3)];
+    const handBefore = player.hand.length;
+    expect(engine.clearHazard(player, scrambled.instanceId)).toBe(true);
+    expect(engine.getState().pendingAction?.type).toBe('forceDiscard');
+
+    // Pay with two chosen cards -> hazard cleared, two cards discarded
+    const payWith = player.hand.filter(c => c.instanceId !== scrambled.instanceId).slice(0, 2);
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: payWith.map(c => c.instanceId) });
+    expect(player.hand.some(c => c.instanceId === scrambled.instanceId)).toBe(false);
+    expect(player.hand.length).toBe(handBefore - 3); // hazard gone + 2 paid
+    expect(player.hazardsInDeck).toBe(0);
+    expect(player.hazardsClearedThisTurn).toBe(1);
+  });
+
+  it('pass-on-clear hands over THE cleared card, not a random deck hazard', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    const other = engine.getPlayer(1)!;
+    other.location = player.location;
+
+    const state = engine.getState();
+    const rogue = state.hazardDeck.find(h => h.id === 'rogue-ai-fragment')!;
+    state.hazardDeck.splice(state.hazardDeck.indexOf(rogue), 1);
+    player.hand.push(rogue);
+    player.hazardsInDeck = 1;
+    player.currentPower.computers = 2;
+    player.credits = 2;
+
+    const deckBefore = state.hazardDeck.length;
+    expect(engine.clearHazard(player, rogue.instanceId)).toBe(true);
+    expect(state.pendingAction?.type).toBe('targetPlayer');
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: other.id });
+
+    expect(other.discard.some(c => c.instanceId === rogue.instanceId)).toBe(true);
+    expect(other.hazardsInDeck).toBe(1);
+    expect(state.hazardDeck.length).toBe(deckBefore); // nothing drawn from the deck
+  });
+
+  it('pass-on-clear with nobody at your location returns the card to the deck', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+    const other = engine.getPlayer(1)!;
+    other.location = 6;
+
+    const state = engine.getState();
+    const spores = state.hazardDeck.find(h => h.id === 'corrosive-spores')!;
+    state.hazardDeck.splice(state.hazardDeck.indexOf(spores), 1);
+    player.hand.push(spores);
+    player.hazardsInDeck = 1;
+    player.currentPower.logistics = 2;
+
+    const deckBefore = state.hazardDeck.length;
+    expect(engine.clearHazard(player, spores.instanceId)).toBe(true);
+    expect(state.pendingAction).toBeNull();
+    expect(state.hazardDeck.length).toBe(deckBefore + 1);
+    expect(state.hazardDeck[0].instanceId).toBe(spores.instanceId);
+  });
+});

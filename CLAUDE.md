@@ -87,7 +87,7 @@ is the canonical rules summary.
 - **Fame law**: every card costing 5–6 credits awards 1 Fame on purchase; 7+ awards 2.
 - **Fame cards** (Sponsor Plug etc.) are a setup-toggle variant, default OFF (matches the physical GenCon build).
 - **Missions at locations 2-6 start hidden.** Only L1 is revealed at game start. Missions reveal when any player visits or when replaced after completion.
-- 25 Fame to trigger final round. All remaining players take one more turn, then end-game hazard penalty applies: **-1 Fame per hazard still in deck** (1:1, not 1:3; docs briefly claimed the latter — they lied).
+- 25 Fame triggers the game end: **finish the round** (remaining players in turn order take their turns; if the last player triggers it the game ends after their turn — user ruling Nov 2026, engine implements this). Then the end-game hazard penalty applies: **-1 Fame per hazard still in deck** (1:1, not 1:3; docs briefly claimed the latter — they lied).
 - Hazard copies: 3 for common (first 5), 1 for rare (last 5)
 
 ## Features (as of April 2026)

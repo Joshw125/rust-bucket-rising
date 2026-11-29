@@ -79,7 +79,10 @@ export class SimulationRunner {
       gamesCount: config.gamesCount ?? 100,
       playerCount: config.fixedMatchup?.length ?? config.playerCount ?? 2,
       strategies: config.strategies ?? ['balanced', 'aggressive', 'economic', 'explorer', 'rush'],
-      captains: config.captains ?? CAPTAINS.map(c => c.id),
+      // The Pirate is "mess-around tier" by design ruling: he can't complete
+      // missions, so he skews random-seat balance data. He's excluded from the
+      // default pool but can be pinned via `captains` or `fixedMatchup`.
+      captains: config.captains ?? CAPTAINS.filter(c => c.id !== 'pirate').map(c => c.id),
       randomizeCaptains: config.randomizeCaptains ?? true,
       maxTurns: config.maxTurns ?? 50,
       captureActionLog: config.captureActionLog ?? true,

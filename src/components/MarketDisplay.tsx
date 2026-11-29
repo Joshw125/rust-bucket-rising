@@ -41,10 +41,20 @@ function StationRow({
   onBuyAndInstall,
   onViewCard,
 }: StationRowProps) {
-  // Extract cards arrays from stack infos (only revealed stacks)
-  const stacks = stackInfos.filter(s => s.revealed).map(s => s.cards);
+  // Only revealed stacks are buyable here — but keep each stack's REAL index,
+  // or buys would target the wrong stack whenever an earlier one is face-down.
+  const stacks = stackInfos
+    .map((s, realIndex) => ({ cards: s.cards, realIndex }))
+    .filter(s => stackInfos[s.realIndex].revealed);
   // Track which card's install dropdown is open
   const [openInstallDropdown, setOpenInstallDropdown] = useState<number | null>(null);
+
+  // v4 Market Insider: buy from any station's market remotely
+  const hasMarketInsider = (['weapons', 'computers', 'engines', 'logistics'] as const).some(sys => {
+    const install = currentPlayer.installations[sys];
+    return install && install.type === 'action' &&
+      (install as { installData?: { buyFromAnyStation?: boolean } }).installData?.buyFromAnyStation;
+  });
 
   const tierLabels = {
     1: { tier: 'Tier 1', name: 'Station 1 - Core Cards', zone: 'near' },
@@ -91,6 +101,10 @@ function StationRow({
           <span className="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded border border-green-500/30">
             You're Here - Can Buy
           </span>
+        ) : hasMarketInsider ? (
+          <span className="text-xs bg-computers/20 text-computers-light px-2 py-1 rounded border border-computers/30">
+            Market Insider - Remote Buy
+          </span>
         ) : (
           <span className="text-xs bg-slate-800 text-slate-500 px-2 py-1 rounded">
             Travel to Location {station}
@@ -100,23 +114,25 @@ function StationRow({
 
       {/* Card stacks */}
       <div className="flex gap-4 justify-center flex-wrap">
-        {stacks.map((stack, index) => {
+        {stacks.map(({ cards: stack, realIndex }) => {
           if (stack.length === 0) return null;
 
           const topCard = stack[stack.length - 1];
           const isAction = topCard.type === 'action';
           const actionCard = isAction ? topCard as ActionCard & { instanceId: string } : null;
 
+          const canShopHere = isAtStation || hasMarketInsider;
           const buyCost = isAction ? Math.max(0, actionCard!.cost - currentPlayer.buyDiscount) : 0;
           const canAfford = isAction && currentPlayer.credits >= buyCost;
-          const canBuy = isAtStation && canAfford;
+          const canBuy = canShopHere && canAfford;
 
           // Check if can buy AND install
           const isInstallable = actionCard?.installCost !== undefined;
           const installCost = isInstallable ? Math.max(0, actionCard!.installCost! - currentPlayer.installDiscount) : 0;
           const totalCost = buyCost + installCost;
-          const canBuyAndInstall = isAtStation && isInstallable && currentPlayer.credits >= totalCost;
+          const canBuyAndInstall = canShopHere && isInstallable && currentPlayer.credits >= totalCost;
 
+          const index = realIndex;
           return (
             <div key={index} className="flex flex-col items-center">
               <CardStack
@@ -127,7 +143,7 @@ function StationRow({
               />
 
               {/* Buy buttons container - positioned below card naturally */}
-              {isAtStation && (
+              {canShopHere && (
                 <div className="mt-2 flex flex-col gap-1 items-center">
                   {/* Buy only button */}
                   <button
@@ -203,7 +219,7 @@ function StationRow({
         })}
 
         {/* Empty state */}
-        {stacks.filter(s => s.length > 0).length === 0 && (
+        {stacks.filter(s => s.cards.length > 0).length === 0 && (
           <div className="text-slate-500 text-sm py-8">
             No cards available at this station
           </div>

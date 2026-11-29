@@ -858,14 +858,18 @@ describe('Hazards', () => {
       player.credits = 10;
 
       // Set up discard cards for hazards that require discarding
-      const starterCard = createCardInstance(STARTING_CARDS[0]);
-      player.hand.push(starterCard);
+      // (HAZARD_CARDS[0] = Scrambled Controls: discard 2)
+      const pay1 = createCardInstance(STARTING_CARDS[0]);
+      const pay2 = createCardInstance(STARTING_CARDS[0]);
+      player.hand.push(pay1, pay2);
 
-      if (engine['canClearHazard'](player, hazard.instanceId)) {
-        const result = engine['clearHazard'](player, hazard.instanceId, [starterCard.instanceId]);
-        expect(result).toBe(true);
-        expect(player.hazardsInDeck).toBe(0);
-      }
+      expect(engine['canClearHazard'](player, hazard.instanceId)).toBe(true);
+      const result = engine['clearHazard'](player, hazard.instanceId, [pay1.instanceId, pay2.instanceId]);
+      expect(result).toBe(true);
+      expect(player.hazardsInDeck).toBe(0);
+      // The discard cost was actually paid
+      expect(player.hand.some(c => c.instanceId === pay1.instanceId)).toBe(false);
+      expect(player.hand.some(c => c.instanceId === pay2.instanceId)).toBe(false);
     });
   });
 });

@@ -1,7 +1,8 @@
 # RUST BUCKET RISING — Quick Rules Reference (GenCon playtest build)
 
-*Win: first to **25 Fame** triggers the final round — every other player gets one last turn, then
-highest Fame wins. (Ties: most hazards held, then most missions, then most credits.)*
+*Win: reaching **25 Fame** triggers the game end — **finish the round**: the remaining players in
+turn order take their turns, then highest Fame wins. (If the last player in turn order triggers it,
+the game ends after their turn.) Ties: most hazards held, then most missions, then most credits.*
 
 ## Your turn
 1. **Start** — your installed cards fire; your captain's ability triggers; reveal any hazards in hand.

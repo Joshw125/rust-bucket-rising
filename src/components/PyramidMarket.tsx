@@ -322,19 +322,23 @@ function MarketStackComponent({
   const isAction = topCard.type === 'action';
   const actionCard = isAction ? (topCard as ActionCard & { instanceId: string }) : null;
 
-  // TODO(v4): remote buying UI — with Market Insider installed
-  // (installData.buyFromAnyStation) the engine accepts BUY_CARD/BUY_AND_INSTALL
-  // with a `station` field from anywhere; the UI still requires standing at the
-  // station for now.
+  // v4 Market Insider: buy from any station's market remotely (browsing a
+  // face-down stack still requires being there — the engine enforces both).
+  const hasMarketInsider = (['weapons', 'computers', 'engines', 'logistics'] as const).some(sys => {
+    const install = currentPlayer.installations[sys];
+    return install && install.type === 'action' &&
+      (install as { installData?: { buyFromAnyStation?: boolean } }).installData?.buyFromAnyStation;
+  });
   const isAtStation = currentPlayer.location === station;
+  const canShopHere = isAtStation || hasMarketInsider;
   const buyCost = isAction && revealed ? Math.max(0, actionCard!.cost - currentPlayer.buyDiscount) : 0;
   const canAfford = isAction && currentPlayer.credits >= buyCost;
-  const canBuy = isAtStation && canAfford && revealed;
+  const canBuy = canShopHere && canAfford && revealed;
 
   const isInstallable = actionCard?.installCost !== undefined;
   const installCost = isInstallable ? Math.max(0, actionCard!.installCost! - currentPlayer.installDiscount) : 0;
   const totalCost = buyCost + installCost;
-  const canBuyAndInstall = isAtStation && isInstallable && currentPlayer.credits >= totalCost && revealed;
+  const canBuyAndInstall = canShopHere && isInstallable && currentPlayer.credits >= totalCost && revealed;
 
   // If not revealed, show face-down stack (grayed if not at station)
   const canClickToReveal = isAtStation && canReveal;

@@ -86,7 +86,7 @@ export interface GameStore {
   installCard: (cardInstanceId: string, targetSystem: SystemType) => boolean;
   activateSystem: (system: SystemType, abilityIndex: number, targetPlayerId?: number) => boolean;
   move: (direction: -1 | 1) => boolean;
-  completeMission: () => boolean;
+  completeMission: (location?: number) => boolean;
   buyCard: (station: 1 | 3 | 5, stackIndex: number, cardIndex?: number) => boolean;
   revealMarketStack: (station: 1 | 3 | 5, stackIndex: number) => void;
   endTurn: () => boolean;
@@ -96,7 +96,7 @@ export interface GameStore {
   resolveTrashCard: (cardInstanceId: string) => boolean;
   restartTurn: () => boolean;
   canRestartTurn: () => boolean;
-  canCompleteMission: () => boolean;
+  canCompleteMission: (location?: number) => boolean;
 
 }
 
@@ -420,8 +420,8 @@ export const useGameStore = create<GameStore>()(
       return get().dispatch({ type: 'MOVE', direction });
     },
 
-    completeMission: () => {
-      return get().dispatch({ type: 'COMPLETE_MISSION' });
+    completeMission: (location?: number) => {
+      return get().dispatch({ type: 'COMPLETE_MISSION', location });
     },
 
     buyCard: (station, stackIndex, cardIndex = undefined) => {
@@ -490,11 +490,11 @@ export const useGameStore = create<GameStore>()(
       return engine.canRestartTurn();
     },
 
-    canCompleteMission: () => {
+    canCompleteMission: (location?: number) => {
       const { engine } = get();
       if (!engine) return false;
       const player = engine.getCurrentPlayer();
-      return engine.canCompleteMission(player);
+      return engine.canCompleteMission(player, false, location);
     },
 
   }))
