@@ -285,7 +285,9 @@ export function setupMissions(): { pools: MissionPools; track: Record<number, Tr
   const deepPool = shuffle(DEEP_MISSIONS.map(createMissionInstance));
 
   // Place one mission at each location
-  // Per rules: Only location 1 starts revealed, others are face-down
+  // Per rules: Only location 1 starts revealed, others are face-down.
+  // (A Nov 2026 experiment revealing L2 at setup was reverted: it only added
+  // starting information — acted on first by P1 — and deleted a Wanderer trigger.)
   const track: Record<number, TrackMission | null> = {};
 
   // Locations 1-2: Near space (only location 1 revealed)
@@ -422,6 +424,10 @@ export class GameEngine {
   // ─────────────────────────────────────────────────────────────────────────
 
   getState(): GameState {
+    // Mirror the private install queues into the state so JSON round-trips
+    // (arena CLI, server state restore) don't silently drop queued choices.
+    this.state.installPowerQueue = this._pendingInstallPowerChoices;
+    this.state.installInteractionQueue = this._pendingInstallInteractions;
     return this.state;
   }
 
@@ -436,6 +442,8 @@ export class GameEngine {
   // Load a full state snapshot (for rejoin / resync)
   loadState(snapshot: GameState): void {
     this.state = snapshot;
+    this._pendingInstallPowerChoices = snapshot.installPowerQueue ?? null;
+    this._pendingInstallInteractions = (snapshot.installInteractionQueue ?? null) as typeof this._pendingInstallInteractions;
   }
 
   enableStatsTracking(): GameStatsTracker {
@@ -567,6 +575,13 @@ export class GameEngine {
 
     // v4 per-turn state
     player.usedInstallAbilities = {};
+    // Block reactions (Discount Countermeasures) are "once per turn" counted
+    // against EVERY turn, so clear their usage markers for all players too.
+    // (Activated installs are only usable on the owner's turn, so the broader
+    // reset changes nothing for them.)
+    for (const p of this.state.players) {
+      if (p.id !== player.id) p.usedInstallAbilities = {};
+    }
     player.usedCaptainReallocate = false;
     player.captainRevealTriggersThisTurn = 0;
     player.missionBonusPowerThisTurn = 0;
@@ -845,6 +860,22 @@ export class GameEngine {
         };
         return true;
       }
+
+      case 'mayTrash':
+        if (player.hand.length > 0 || player.discard.length > 0 || player.played.length > 0) {
+          this.state.pendingAction = {
+            type: 'trashCard',
+            playerId: player.id,
+            data: {
+              amount: (next.data?.amount as number) ?? 1,
+              source: 'both',
+              cardTitle: next.cardTitle,
+              fromInstallPhase: true,
+            },
+          };
+          return true;
+        }
+        break;
     }
 
     // If this interaction was skipped, try the next one
@@ -883,8 +914,10 @@ export class GameEngine {
     player.discard.push(...player.hand);
     player.hand = [];
 
-    // Draw new hand
-    this.drawCards(player, HAND_SIZE);
+    // Draw new hand — a Temporal Jump extra turn starts with only 3 cards
+    // (Nov 2026 balance: the extra turn decided two straight playtest games
+    // as a full second turn; the smaller hand taxes it without touching fame).
+    this.drawCards(player, this.state.extraTurnQueued ? 3 : HAND_SIZE);
 
     // Check victory condition
     if (player.fame >= VICTORY_THRESHOLD && !this.state.endGameTriggeredBy) {
@@ -999,6 +1032,16 @@ export class GameEngine {
           cardTitle: card.title,
         });
         effects.push(`may swap hand/discard`);
+      }
+      // v4: Salvage Network install — "+1 Credit. You may trash a card"
+      if (data.mayTrash) {
+        if (!this._pendingInstallInteractions) this._pendingInstallInteractions = [];
+        this._pendingInstallInteractions.push({
+          type: 'mayTrash',
+          cardTitle: card.title,
+          data: { amount: data.mayTrash },
+        });
+        effects.push(`may trash`);
       }
       if (data.conditionalForceDiscard) {
         // Check trigger condition
@@ -1275,6 +1318,39 @@ export class GameEngine {
    * auto-allocates to the highest system that still has headroom.
    * (Simplification of the physical "player's choice" — see holistic-review notes.)
    */
+  /** Pop the next queued "+N⚡ (choose)" grant into a powerAllocation prompt. */
+  private drainPowerQueue(): boolean {
+    if (this._pendingInstallPowerChoices && this._pendingInstallPowerChoices.length > 0 && !this.state.pendingAction) {
+      const next = this._pendingInstallPowerChoices.shift()!;
+      this.state.pendingAction = {
+        type: 'powerAllocation',
+        playerId: this.getCurrentPlayer().id,
+        data: {
+          powerAmount: next.powerAmount,
+          cardTitle: next.cardTitle,
+          fromInstallPhase: this.state.phase === 'initial',
+        },
+      };
+      return true;
+    }
+    return false;
+  }
+
+  /** "+N⚡ (your choice)" granted to the CURRENT player prompts, like the physical
+   *  game (Nov 2026 ruling: no auto-allocation of choice power). The grant queues
+   *  behind any pending decision and is prompted when the action settles. Grants
+   *  to off-turn players (reactions, auras) still auto-allocate cap-aware. */
+  private grantChoicePower(p: Player, amount: number, label: string): void {
+    if (amount <= 0) return;
+    if (p.id !== this.getCurrentPlayer().id) {
+      this.gainChoicePower(p, amount, label);
+      return;
+    }
+    if (!this._pendingInstallPowerChoices) this._pendingInstallPowerChoices = [];
+    this._pendingInstallPowerChoices.push({ cardTitle: label, powerAmount: amount });
+    this.log(`  ${label}: +${amount}⚡ (choose)`, 'reward');
+  }
+
   private gainChoicePower(player: Player, amount: number, label: string): void {
     let remaining = amount;
     while (remaining > 0) {
@@ -1356,7 +1432,7 @@ export class GameEngine {
       if (!data) continue;
 
       if (data.conditionalPower && data.conditionalPower.trigger === trigger) {
-        this.gainChoicePower(player, data.conditionalPower.amount, `${install.title} install`);
+        this.grantChoicePower(player,data.conditionalPower.amount, `${install.title} install`);
       }
       if (data.conditionalCredits && data.conditionalCredits.trigger === trigger) {
         player.credits += data.conditionalCredits.amount;
@@ -1371,7 +1447,7 @@ export class GameEngine {
         this.log(`  ${install.title} install: next mission -${data.nextMissionDiscountOnGiveHazard}⚡`, 'reward');
       }
       if (trigger === 'onClearHazard' && data.onClearHazardPower) {
-        this.gainChoicePower(player, data.onClearHazardPower, `${install.title} install`);
+        this.grantChoicePower(player,data.onClearHazardPower, `${install.title} install`);
       }
       if (trigger === 'onMoveOntoStation' && data.onMoveOntoStationCredits) {
         player.credits += data.onMoveOntoStationCredits;
@@ -1449,7 +1525,7 @@ export class GameEngine {
         if (reveal && revealer.captainRevealTriggersThisTurn < reveal.maxPerTurn) {
           revealer.captainRevealTriggersThisTurn++;
           if (reveal.power) {
-            this.gainChoicePower(revealer, reveal.power, `${revealer.captain.name} ability`);
+            this.grantChoicePower(revealer, reveal.power, `${revealer.captain.name} ability`);
           }
           if (reveal.draw) {
             this.drawCards(revealer, reveal.draw);
@@ -1516,6 +1592,25 @@ export class GameEngine {
 
     // Check Overloaded Circuits hazard: max +2 power from cards this turn
     const hasOverloadedCircuits = this.playerHasActiveHazard(player, 'overloaded-circuits');
+
+    // Mandatory trash COST ("Trash a card: +X") must resolve BEFORE any payoff —
+    // otherwise an inline power allocation pays out even when the cost can't be
+    // paid. Defer the whole effect (and the player's allocation) behind the trash.
+    if (effectData.mustTrash) {
+      this.state.pendingAction = {
+        type: 'trashCard',
+        playerId: player.id,
+        data: {
+          amount: effectData.mustTrash,
+          source: 'hand',
+          cardTitle: card.title,
+          mandatory: true,
+          deferredEffects: effectData,
+          deferredAllocation: powerAllocation ?? null,
+        },
+      };
+      return; // Everything applies after the trash resolves (or is forfeited)
+    }
 
     // Credits
     if (effectData.credits) {
@@ -1626,9 +1721,7 @@ export class GameEngine {
           break;
       }
       if (triggered) {
-        const sys = getHighestSystem(player.currentPower);
-        player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + amount);
-        this.log(`  +${amount}⚡ to ${sys} (${trigger})`, 'reward');
+        this.grantChoicePower(player,amount, `(${trigger})`);
       }
     }
 
@@ -1698,20 +1791,17 @@ export class GameEngine {
       }
     }
 
-    // Must trash: mandatory trash before deferred effects apply
-    if (effectData.mustTrash) {
+    // (mustTrash is handled at the TOP of this method — cost before payoff.)
+
+    // Optional trash on play (Efficient Routing / Refit Contract / Salvage Network):
+    // "+X Credits. You may trash N card(s)" — prompt, don't silently skip.
+    if (effectData.mayTrash && !this.state.pendingAction
+        && (player.hand.length > 0 || player.discard.length > 0 || player.played.length > 0)) {
       this.state.pendingAction = {
         type: 'trashCard',
         playerId: player.id,
-        data: {
-          amount: effectData.mustTrash,
-          source: 'hand',
-          cardTitle: card.title,
-          mandatory: true,
-          deferredEffects: effectData, // Power etc. will be applied after trash resolves
-        },
+        data: { amount: effectData.mayTrash, source: 'both', cardTitle: card.title },
       };
-      return; // Skip remaining effects until trash resolves
     }
 
     // Power per installation (Synced Loop: +N per installation on ship)
@@ -1719,10 +1809,7 @@ export class GameEngine {
       const installCount = SYSTEMS.filter(s => player.installations[s] !== null).length;
       const bonus = effectData.powerPerInstallation * installCount;
       if (bonus > 0) {
-        // Add to highest-power system
-        const targetSys = getHighestSystem(player.currentPower);
-        player.currentPower[targetSys] = Math.min(player.maxPower[targetSys], player.currentPower[targetSys] + bonus);
-        this.log(`  +${bonus}⚡ to ${targetSys} (${installCount} installations)`, 'reward');
+        this.grantChoicePower(player,bonus, `(${installCount} installations)`);
       }
     }
 
@@ -1785,9 +1872,7 @@ export class GameEngine {
       // Power per hazard bonus (Chain Reaction)
       if (effectData.powerPerHazard && hazardsGiven > 0) {
         const bonus = effectData.powerPerHazard * hazardsGiven;
-        const targetSys = getHighestSystem(player.currentPower);
-        player.currentPower[targetSys] = Math.min(player.maxPower[targetSys], player.currentPower[targetSys] + bonus);
-        this.log(`  +${bonus}⚡ to ${targetSys} (${hazardsGiven} hazards given)`, 'reward');
+        this.grantChoicePower(player,bonus, `(${hazardsGiven} hazards given)`);
       }
     }
 
@@ -2192,6 +2277,9 @@ export class GameEngine {
       const reaction = (install as ActionCard & { instanceId: string }).installData?.reactionBlockHazard;
       if (!reaction) continue;
 
+      // Nov 2026: the block is once per turn (resets at every turn start)
+      if (reaction.oncePerTurn && toPlayer.usedInstallAbilities[(install as ActionCard & { instanceId: string }).instanceId]) continue;
+
       const discardable = toPlayer.hand
         .filter(c => c.type !== 'hazard')
         .sort((a, b) => ((a as ActionCard).cost ?? 0) - ((b as ActionCard).cost ?? 0));
@@ -2207,6 +2295,9 @@ export class GameEngine {
       if (reaction.powerChoice) {
         this.gainChoicePower(toPlayer, reaction.powerChoice, `${install.title} reaction`);
       }
+      if (reaction.oncePerTurn) {
+        toPlayer.usedInstallAbilities[(install as ActionCard & { instanceId: string }).instanceId] = 1;
+      }
       return true;
     }
     return false;
@@ -2216,7 +2307,7 @@ export class GameEngine {
   private fireGiveHazardTriggers(fromPlayer: Player, toPlayer: Player): void {
     // v4 captain triggers
     if (fromPlayer.captain.ability.onGiveHazardPower) {
-      this.gainChoicePower(fromPlayer, fromPlayer.captain.ability.onGiveHazardPower, `${fromPlayer.captain.name} ability`);
+      this.grantChoicePower(fromPlayer, fromPlayer.captain.ability.onGiveHazardPower, `${fromPlayer.captain.name} ability`);
     }
     if (fromPlayer.captain.ability.pirate) {
       fromPlayer.fame += 2;
@@ -2238,7 +2329,7 @@ export class GameEngine {
       if (install && install.type === 'action') {
         const installData = (install as ActionCard & { instanceId: string }).installData;
         if (installData?.powerPerHazardGiven) {
-          this.gainChoicePower(fromPlayer, installData.powerPerHazardGiven, `${install.title} install`);
+          this.grantChoicePower(fromPlayer, installData.powerPerHazardGiven, `${install.title} install`);
         }
       }
     }
@@ -2321,9 +2412,7 @@ export class GameEngine {
       const passive = data.passive;
       if (passive && passive.trigger === trigger) {
         if (passive.power) {
-          const sys = getHighestSystem(player.currentPower);
-          player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + passive.power);
-          this.log(`  ${trophy.title} trophy: +${passive.power}⚡ to ${sys}`, 'reward');
+          this.grantChoicePower(player,passive.power, `${trophy.title} trophy`);
         }
         if (passive.credits) {
           player.credits += passive.credits;
@@ -2336,9 +2425,7 @@ export class GameEngine {
       // (Smuggler Rendezvous uses conditionalPower trophies2plus; Fleet
       // Arbitration uses conditionalCredits atStation.)
       if (data.conditionalPower && matchesTrigger(data.conditionalPower.trigger, trigger, player)) {
-        const sys = getHighestSystem(player.currentPower);
-        player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + data.conditionalPower.amount);
-        this.log(`  ${trophy.title} trophy: +${data.conditionalPower.amount}⚡ to ${sys}`, 'reward');
+        this.grantChoicePower(player,data.conditionalPower.amount, `${trophy.title} trophy`);
       }
       if (data.conditionalCredits && matchesTrigger(data.conditionalCredits.trigger, trigger, player)) {
         player.credits += data.conditionalCredits.amount;
@@ -2496,7 +2583,7 @@ export class GameEngine {
     // v4: Daredevil — when you clear a hazard: +1⚡ and +1 credit
     const onClear = player.captain.ability.onClearHazard;
     if (onClear) {
-      if (onClear.powerChoice) this.gainChoicePower(player, onClear.powerChoice, `${player.captain.name} ability`);
+      if (onClear.powerChoice) this.grantChoicePower(player,onClear.powerChoice, `${player.captain.name} ability`);
       if (onClear.credits) {
         player.credits += onClear.credits;
         this.log(`  ${player.captain.name} ability: +${onClear.credits} Credit`, 'reward');
@@ -2993,7 +3080,7 @@ export class GameEngine {
     // v4: Interceptor Mode — "+N⚡ if you complete a mission this turn" (armed
     // earlier this turn by playing the card or at turn start by the install)
     if (player.missionBonusPowerThisTurn > 0) {
-      this.gainChoicePower(player, player.missionBonusPowerThisTurn, 'Interceptor bonus');
+      this.grantChoicePower(player,player.missionBonusPowerThisTurn, 'Interceptor bonus');
       player.missionBonusPowerThisTurn = 0;
     }
 
@@ -3145,10 +3232,8 @@ export class GameEngine {
           this.log(`  +${fame} Fame (${trigger})`, 'reward');
         }
         if (power) {
-          // Dump straight into highest system; no choice prompt for this edge case.
-          const sys = getHighestSystem(player.currentPower);
-          player.currentPower[sys] = Math.min(player.maxPower[sys], player.currentPower[sys] + power);
-          this.log(`  +${power}⚡ to ${sys} (${trigger})`, 'reward');
+          // No choice prompt for this edge case; auto-allocate cap-aware.
+          this.grantChoicePower(player,power, `(${trigger})`);
         }
       }
     }
@@ -3241,6 +3326,13 @@ export class GameEngine {
           return false;
         }
       }
+    }
+
+    // Trash ability needs something to trash (hand, played, or discard) BEFORE spending power
+    if (ability.effect === 'trashCard'
+        && player.hand.length === 0 && player.played.length === 0 && player.discard.length === 0) {
+      this.log(`Nothing to trash`, 'info');
+      return false;
     }
 
     // v4: upgraded abilities (tuning chips / Merchant Escort trophy / Strategist)
@@ -3506,9 +3598,27 @@ export class GameEngine {
     // v4: installing may change the power cap (Overdrive Governor)
     this.recalcMaxPower(player);
 
+    // v4: Interceptor Mode install — benefits start the turn you install (Nov 2026
+    // ruling), so arm "+N⚡ if you complete a mission this turn" immediately too.
+    if (data.powerOnMissionThisTurn) {
+      player.missionBonusPowerThisTurn += data.powerOnMissionThisTurn;
+      effects.push(`+${data.powerOnMissionThisTurn}⚡ on mission this turn`);
+    }
+
+    // v4: optional trash on install (Salvage Network) — also starts immediately.
+    if (data.mayTrash && !this.state.pendingAction
+        && (player.hand.length > 0 || player.discard.length > 0 || player.played.length > 0)) {
+      this.state.pendingAction = {
+        type: 'trashCard',
+        playerId: player.id,
+        data: { amount: data.mayTrash, source: 'both', cardTitle: card.title },
+      };
+      effects.push(`may trash`);
+    }
+
     // v4: Engineer — when you install a card: +2⚡
     if (player.captain.ability.onInstallPower) {
-      this.gainChoicePower(player, player.captain.ability.onInstallPower, `${player.captain.name} ability`);
+      this.grantChoicePower(player,player.captain.ability.onInstallPower, `${player.captain.name} ability`);
     }
 
     // v4: Synced Loop install — when you install ANOTHER card: +2⚡
@@ -3606,7 +3716,7 @@ export class GameEngine {
         const [card] = player.hand.splice(idx, 1);
         player.discard.push(card);
         this.log(`${player.name} uses ${found.title}: discards ${card.title}`, 'action');
-        this.gainChoicePower(player, ability.amount ?? 1, found.title);
+        this.grantChoicePower(player,ability.amount ?? 1, found.title);
         break;
       }
 
@@ -3637,6 +3747,14 @@ export class GameEngine {
   // ─────────────────────────────────────────────────────────────────────────
 
   dispatch(action: GameAction): boolean {
+    const result = this.dispatchInner(action);
+    // Promote any queued "+N⚡ (choose)" grants to a prompt once the action
+    // (and any pending it resolved) has settled.
+    if (result && !this.state.pendingAction) this.drainPowerQueue();
+    return result;
+  }
+
+  private dispatchInner(action: GameAction): boolean {
     const player = this.getCurrentPlayer();
 
     // Save snapshot before each action for granular undo
@@ -4116,12 +4234,25 @@ export class GameEngine {
               this.trashCard(player, cardId, 'discard');
             }
           }
+          // "Trash up to N": keep prompting until N spent or player declines (null)
+          const remaining = ((pending.data?.amount as number | undefined) ?? 1) - 1;
+          if (remaining > 0 && !pending.data?.deferredEffects && !pending.data?.mandatory) {
+            pending.data!.amount = remaining;
+            return true; // keep the pending for the next optional trash
+          }
         }
 
-        // Apply deferred effects after mandatory trash (Cargo Jettison: trash then get power)
-        if (pending.data?.deferredEffects) {
+        // Apply deferred effects after mandatory trash (Cargo Jettison / Scrap
+        // Furnace: trash then get power) — ONLY if a card was actually trashed;
+        // declining or having nothing to trash forfeits the payoff.
+        if (cardId && pending.data?.deferredEffects) {
           const deferred = pending.data.deferredEffects;
-          if (deferred.powerChoice) {
+          const deferredAlloc = pending.data.deferredAllocation as PowerAllocation | null | undefined;
+          if (deferred.powerChoice && deferredAlloc) {
+            // The player supplied the allocation up front (play:Card:w=1,...)
+            this.addPower(player, deferredAlloc);
+            this.log(`  +${deferred.powerChoice}⚡ (allocated)`, 'reward');
+          } else if (deferred.powerChoice) {
             // Need power allocation UI
             this.state.pendingAction = {
               type: 'powerAllocation',
@@ -4168,22 +4299,19 @@ export class GameEngine {
         break;
 
       case 'powerAllocation': {
-        const allocation = choice as PowerAllocation;
+        // Accept either a full allocation object or a bare system name
+        // (drivers/UIs may send 'weapons' meaning "all of it there").
+        let allocation = choice as PowerAllocation;
+        if (typeof choice === 'string' && SYSTEMS.includes(choice as SystemType)) {
+          const amt = (pending.data?.powerAmount as number | undefined) ?? 1;
+          allocation = { weapons: 0, computers: 0, engines: 0, logistics: 0, [choice]: amt } as PowerAllocation;
+        }
         this.addPower(player, allocation);
 
-        // Check if there are more install power choices queued
-        if (this._pendingInstallPowerChoices && this._pendingInstallPowerChoices.length > 0) {
-          const next = this._pendingInstallPowerChoices.shift()!;
-          this.state.pendingAction = {
-            type: 'powerAllocation',
-            playerId: player.id,
-            data: {
-              powerAmount: next.powerAmount,
-              cardTitle: next.cardTitle,
-              fromInstallPhase: true,
-            },
-          };
-          return true; // Don't clear pending - chained into next power choice
+        // Check if there are more queued power choices (chained prompts)
+        this.state.pendingAction = null;
+        if (this.drainPowerQueue()) {
+          return true; // Don't fall through - chained into next power choice
         }
 
         // If this was from the install phase, check for pending install interactions
@@ -4262,6 +4390,13 @@ export class GameEngine {
             if (gearData.draw) {
               this.drawCards(player, gearData.draw);
               this.log(`  Gear bonus: +${gearData.draw} card${gearData.draw > 1 ? 's' : ''}`, 'reward');
+            }
+            // Benefits start the turn you get them (Nov 2026 ruling): an
+            // onMission-triggered gear counts the mission that just awarded it
+            // as its first trigger (Encrypted Relay "Mission: +1 credit").
+            if (gearData.conditionalCredits?.trigger === 'onMission') {
+              player.credits += gearData.conditionalCredits.amount;
+              this.log(`  ${rewardData.mission.title} gear: +${gearData.conditionalCredits.amount} Credit (this mission)`, 'reward');
             }
           }
         }
@@ -4344,7 +4479,7 @@ export class GameEngine {
         if (target && target.id !== player.id) {
           const given = this.giveHazard(player, target);
           if (given && pending.data?.powerPerHazard) {
-            this.gainChoicePower(player, pending.data.powerPerHazard, pending.data.cardTitle ?? 'Chain Reaction');
+            this.grantChoicePower(player,pending.data.powerPerHazard, pending.data.cardTitle ?? 'Chain Reaction');
           }
           const remaining = (pending.data?.remaining ?? 1) - 1;
           const newTargeted = [...already, targetId];
@@ -4403,7 +4538,7 @@ export class GameEngine {
             // Clearing triggers fire as usual (Daredevil, Salvage Rig install)
             const onClear = player.captain.ability.onClearHazard;
             if (onClear) {
-              if (onClear.powerChoice) this.gainChoicePower(player, onClear.powerChoice, `${player.captain.name} ability`);
+              if (onClear.powerChoice) this.grantChoicePower(player,onClear.powerChoice, `${player.captain.name} ability`);
               if (onClear.credits) {
                 player.credits += onClear.credits;
                 this.log(`  ${player.captain.name} ability: +${onClear.credits} Credit`, 'reward');

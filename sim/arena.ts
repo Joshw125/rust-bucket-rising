@@ -50,6 +50,7 @@ import { fileURLToPath } from 'url';
 
 import { GameEngine } from '../shared/engine/GameEngine.js';
 import { CAPTAINS, getCaptainById } from '../shared/data/captains.js';
+import { ALL_ACTION_CARDS } from '../shared/data/cards.js';
 import { SYSTEMS, SYSTEM_CONFIG, STATION_LOCATIONS, ZONE_MAP } from '../shared/data/constants.js';
 import type {
   GameState,
@@ -277,7 +278,15 @@ function enumerateTopLevel(state: GameState, player: Player): Move[] {
     abilities.forEach((ab, abilityIndex) => {
       const action: GameAction = { type: 'ACTIVATE_SYSTEM', system: sys, abilityIndex };
       if (isLegal(state, action)) {
-        moves.push({ action, label: `ACTIVATE ${sys} (cost ${ab.cost}⚡) — ${ab.description}` });
+        // Show the DISCOUNTED cost (Weapons Core etc.), matching what the engine charges
+        let realCost = ab.cost;
+        if (sys === 'weapons') {
+          for (const s2 of SYSTEMS) {
+            const disc = ((player.installations as any)[s2]?.installData)?.weaponsAbilityDiscount;
+            if (disc) realCost = Math.max(1, realCost - disc);
+          }
+        }
+        moves.push({ action, label: `ACTIVATE ${sys} (cost ${realCost}⚡) — ${ab.description}` });
       }
     });
   }
@@ -386,10 +395,19 @@ function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
     case 'revealHazards':
       return [rp(null, 'Acknowledge revealed hazards')];
 
-    case 'powerAllocation':
+    case 'powerAllocation': {
+      // Engine expects a PowerAllocation OBJECT here (a bare string silently
+      // granted nothing before the engine added coercion — keep sending the object).
+      const amt = d.powerAmount ?? 1;
+      for (const s of SYSTEMS) {
+        const alloc = { weapons: 0, computers: 0, engines: 0, logistics: 0, [s]: amt };
+        moves.push(rp(alloc, `Put +${amt}⚡ into ${s} (${player.currentPower[s]} → ${Math.min(player.maxPower[s], player.currentPower[s] + amt)})`));
+      }
+      return moves;
+    }
     case 'missionReward': {
       const amt = d.powerAmount ?? 1;
-      for (const s of SYSTEMS) moves.push(rp(s, `Put +${amt}⚡ into ${s} (now ${player.currentPower[s]})`));
+      for (const s of SYSTEMS) moves.push(rp(s, `Put +${amt}⚡ into ${s} (${player.currentPower[s]} → ${Math.min(player.maxPower[s], player.currentPower[s] + amt)})`));
       return moves;
     }
 
@@ -442,7 +460,7 @@ function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
     case 'trashCard': {
       const trashable = d.source === 'hand' ? player.hand
         : d.source === 'discard' ? player.discard
-        : [...player.hand, ...player.discard];
+        : [...player.hand, ...player.played, ...player.discard];
       for (const c of trashable) moves.push(rp(c.instanceId, `Trash ${c.title}${c.type === 'hazard' ? ' (hazard)' : ''}`));
       if (!d.mandatory) moves.push(rp(null, 'Skip (trash nothing)'));
       if (moves.length === 0) moves.push(rp(null, 'Nothing to trash'));
@@ -649,7 +667,8 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
     .map(s => `${s}=${(player.installations as any)[s].title}`);
   const gears = SYSTEMS.filter(s => (player.gearInstallations as any)?.[s])
     .map(s => `${s}=${(player.gearInstallations as any)[s].title}`);
-  L.push(`  Installs: ${installs.length ? installs.join(', ') : '(none)'}${gears.length ? ` | Gear: ${gears.join(', ')}` : ''} | Hand ${player.hand.length} | Deck ${player.deck.length} | Discard ${player.discard.length} | Hazards in cards ${player.hazardsInDeck ?? 0}`);
+  const trophies = ((player as any).trophies ?? []).map((t: any) => `${t.title} (${t.reward})`);
+  L.push(`  Installs: ${installs.length ? installs.join(', ') : '(none)'}${gears.length ? ` | Gear: ${gears.join(', ')}` : ''}${trophies.length ? ` | Trophies: ${trophies.join(', ')}` : ''} | Hand ${player.hand.length} | Deck ${player.deck.length} | Discard ${player.discard.length} | Hazards in cards ${player.hazardsInDeck ?? 0}`);
 
   // v4: activated abilities + captain reallocate + install perks
   {
@@ -718,11 +737,12 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
         }
         const parts = [...counts.values()].map(({ card: c, n }) => {
           const inst = c.installCost !== undefined ? `, install +${c.installCost}` : '';
-          return `${c.title}${n > 1 ? ` ×${n}` : ''} (buy ${c.cost}${inst}, T${c.tier}, ${c.system}) — ${c.effect}`;
+          const instFx = c.installEffect ? ` [install: ${c.installEffect}]` : '';
+          return `${c.title}${n > 1 ? ` ×${n}` : ''} (buy ${c.cost}${inst}, T${c.tier}, ${c.system}) — ${c.effect}${instFx}`;
         });
         L.push(`    stack#${i}: ${parts.join(' | ')}`);
       });
-      const fameSlot = (state as any).fameMarket?.[stn];
+      const fameSlot = (state as any).fameMarketEnabled ? (state as any).fameMarket?.[stn] : undefined;
       if (fameSlot && fameSlot.card) {
         L.push(`    FAME CARD: ${fameSlot.card.title} — ${fameSlot.card.cost}cr → +${fameSlot.card.fame} Fame [${fameSlot.remaining} left]`);
       }
@@ -733,7 +753,10 @@ function renderPOV(state: GameState, player: Player, moves: Move[]): string {
   L.push('  Opponents:');
   for (const o of state.players) {
     if (o.id === player.id) continue;
-    L.push(`    ${o.name} [${o.captain.name}] — Fame ${o.fame} | Loc ${o.location} | Power ${fmtPower(o.currentPower)} | Hand ${o.hand.length} | Hazards ${o.hazardsInDeck ?? 0}`);
+    const oInstalls = SYSTEMS.filter(s => (o.installations as any)[s]).map(s => (o.installations as any)[s].title);
+    const oGears = SYSTEMS.filter(s => (o.gearInstallations as any)?.[s]).map(s => (o.gearInstallations as any)[s].title);
+    const pub = [...oInstalls, ...oGears];
+    L.push(`    ${o.name} [${o.captain.name}] — Fame ${o.fame} | Loc ${o.location} | Power ${fmtPower(o.currentPower)} | Hand ${o.hand.length} | Hazards ${o.hazardsInDeck ?? 0}${pub.length ? ` | Installed: ${pub.join(', ')}` : ''}`);
   }
 
   // Pending action context
@@ -853,7 +876,18 @@ function cmdAct(args: string[]) {
   console.log(`✓ ${actorName}: ${chosen.label}${note ? `  (note: ${note})` : ''}`);
   if (recent) console.log(recent);
   console.log('');
-  cmdView();
+  viewOrHandoff(actorName);
+}
+
+/** Print the full POV only while the same player is still deciding; once the turn
+ *  has passed, print a public handoff line instead (no opponent hand/menu leak). */
+function viewOrHandoff(actorName: string) {
+  const state = loadEngine().getState();
+  if (state.gameOver) { printGameOver(state); return; }
+  const current = state.players[state.currentPlayerIndex];
+  if (current.name === actorName) { cmdView(); return; }
+  console.log(`— Turn passed to ${current.name} (turn ${state.turn}). Public: ` +
+    state.players.map(p => `${p.name} fame ${p.fame}, loc ${p.location}`).join(' | '));
 }
 
 function printGameOver(state: GameState) {
@@ -929,16 +963,43 @@ function cmdAuto(args: string[]) {
 
 // Resolve any pending sub-decisions automatically, guided by an optional hint
 // (e.g. reward preference "credits"/"power"/a system name). Defaults are sensible.
-function resolvePendings(engine: GameEngine, hint?: string) {
+function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number, reallocHint?: PowerReallocation[]) {
   let guard = 0;
   while (engine.getState().pendingAction && guard++ < 30) {
     const state = engine.getState();
+    // After END_TURN the pending may belong to the NEXT player (turn-start power
+    // choices etc.) — leave it for them to see in their own `view`.
+    if (actorIndex !== undefined && state.currentPlayerIndex !== actorIndex) break;
     const player = state.players[state.currentPlayerIndex];
     const p = state.pendingAction!;
     const choices = enumeratePending(state, player);
     let pick = choices[0];
 
-    if (p.type === 'missionRewardChoice') {
+    if (p.type === 'reallocatePower' && reallocHint) {
+      const ok2 = engine.dispatch({ type: 'RESOLVE_PENDING', choice: reallocHint } as any);
+      if (ok2) { console.log(`  (reallocated per payload)`); reallocHint = undefined; continue; }
+      // fall through to default on rejection
+    }
+    if (p.type === 'draw3keep1') {
+      // Keep default: prefer a power card over a Supply Check
+      pick = choices.find(c => /(Cheap Battery|Basic Engines)/.test(c.label))
+        ?? choices.find(c => !/Supply Check/.test(c.label))
+        ?? pick;
+    } else if (p.type === 'forceDiscard') {
+      // Discard-payment default: Supply Checks first, then other starters, then
+      // any non-hazard; a hazard only as the very last resort (discarding one
+      // wastes the chance to clear it properly).
+      pick = choices.find(c => /Supply Check/.test(c.label))
+        ?? choices.find(c => /(Cheap Battery|Basic Engines)/.test(c.label))
+        ?? choices.find(c => !/hazard/i.test(c.label))
+        ?? pick;
+    } else if (p.type === 'trashCard' && !p.data?.mandatory) {
+      // Optional trash default: thin a Supply Check if available, else skip
+      // (never auto-trash batteries/engines — players usually want that power).
+      pick = choices.find(c => /Trash Supply Check/.test(c.label))
+        ?? choices.find(c => c.label.startsWith('Skip'))
+        ?? pick;
+    } else if (p.type === 'missionRewardChoice') {
       const wantCredits = hint === 'credits';
       const found = choices.find(c => /Credits|credit/.test(c.label) === wantCredits);
       if (found && hint) pick = found;
@@ -948,13 +1009,20 @@ function resolvePendings(engine: GameEngine, hint?: string) {
         const found = sys ? choices.find(c => c.label.includes(sys)) : undefined;
         if (found) pick = found;
       } else {
-        // default: feed the lowest current-power system to spread out
+        // default: the source card's own printed system when known and not capped,
+        // else feed the lowest current-power system to spread out
+        const srcTitle = (p.data as any)?.cardTitle as string | undefined;
+        const srcCard = srcTitle ? ALL_ACTION_CARDS.find(c => c.title === srcTitle) : undefined;
+        const ownSys = srcCard?.system && player.currentPower[srcCard.system] < player.maxPower[srcCard.system]
+          ? srcCard.system : undefined;
         const lowest = [...SYSTEMS].sort((a, b) => player.currentPower[a] - player.currentPower[b])[0];
-        pick = choices.find(c => c.label.includes(lowest)) ?? pick;
+        const target = ownSys ?? lowest;
+        pick = choices.find(c => c.label.includes(target)) ?? pick;
       }
     }
     const ok = engine.dispatch(pick.action);
-    if (!ok) { console.error(`  (pending ${p.type}: could not resolve, picking null)`); engine.dispatch({ type: 'RESOLVE_PENDING', choice: null }); }
+    if (ok) { console.log(`  (auto-resolved ${p.type}: ${pick.label})`); }
+    else { console.error(`  (pending ${p.type}: could not resolve, picking null)`); engine.dispatch({ type: 'RESOLVE_PENDING', choice: null }); }
   }
 }
 
@@ -1051,19 +1119,25 @@ function parseReallocs(payload: string | undefined, defaultAmount: number): Powe
 // (see the file header for useinstall payload forms per ability kind)
 function cmdDo(steps: string[]) {
   const engine = loadEngine();
+  const initialActor = engine.getState().players[engine.getState().currentPlayerIndex].name;
   for (const step of steps) {
     const state = engine.getState();
     const player = state.players[state.currentPlayerIndex];
     const [verb, ...rest] = step.split(':');
     let action: GameAction | null = null;
     let hint: string | undefined;
+    let reallocHint: PowerReallocation[] | undefined;
 
     switch (verb) {
       case 'play': {
         const card = findHandCard(player, rest[0]);
         if (!card) { console.error(`  play: no hand card matching "${rest[0]}"`); continue; }
         action = { type: 'PLAY_CARD', cardInstanceId: card.instanceId };
-        if (powerChoiceOf(card)) {
+        if (rest[1] && rest[1].includes('>')) {
+          // Reallocation payload for cards whose play effect reallocates power
+          // (Remote Uplink): play:Title:e>c=1,e>l=2
+          reallocHint = parseReallocs(rest[1], 1);
+        } else if (powerChoiceOf(card)) {
           const alloc = parseAlloc(rest[1]);
           if (!alloc) { console.error(`  play ${card.title}: needs alloc (e.g. play:${card.title}:c=${powerChoiceOf(card)})`); continue; }
           (action as any).powerAllocation = alloc;
@@ -1100,7 +1174,18 @@ function cmdDo(steps: string[]) {
         break;
       }
       case 'move': action = { type: 'MOVE', direction: /(-|back|b)/i.test(rest[0] ?? 'fwd') ? -1 : 1 }; break;
-      case 'activate': action = { type: 'ACTIVATE_SYSTEM', system: rest[0] as SystemType, abilityIndex: parseInt(rest[1] ?? '0', 10) }; break;
+      case 'activate': {
+        // activate:system[:abilityIndex][:targetName] — target picks the player for
+        // give-hazard abilities (name match, case-insensitive substring)
+        const act: GameAction = { type: 'ACTIVATE_SYSTEM', system: rest[0] as SystemType, abilityIndex: parseInt(rest[1] ?? '0', 10) };
+        if (rest[2]) {
+          const t = state.players.find(pp => pp.id !== player.id && pp.name.toLowerCase().includes(rest[2].toLowerCase()));
+          if (t) (act as any).targetPlayerId = t.id;
+          else console.error(`  activate: no opponent matching "${rest[2]}" (ignored)`);
+        }
+        action = act;
+        break;
+      }
       case 'buyfame': action = { type: 'BUY_FAME_CARD' }; break;
       case 'reveal': action = { type: 'REVEAL_STACK', station: player.location as 1 | 3 | 5, stackIndex: parseInt(rest[0], 10) }; break;
       case 'clear': { const h = findHandCard(player, rest[0], true); if (h) action = { type: 'CLEAR_HAZARD', hazardInstanceId: h.instanceId }; else console.error(`  clear: no hazard "${rest[0]}" in hand`); break; }
@@ -1166,16 +1251,29 @@ function cmdDo(steps: string[]) {
       default: console.error(`  unknown step: ${step}`); continue;
     }
     if (!action) continue;
+    const actorIndex = state.currentPlayerIndex;
+    const logBefore = engine.getState().log.length;
     const ok = engine.dispatch(action);
-    if (!ok) { console.error(`  ✗ step rejected: ${step}  (${rejectReason(state, player, action)})`); continue; }
-    resolvePendings(engine, hint);
+    if (!ok) {
+      console.error(`  ✗ step rejected: ${step}  (${rejectReason(state, player, action)})`);
+      console.error(`  (batch halted — remaining steps skipped; review and re-issue, ending with "end")`);
+      break;
+    }
+    resolvePendings(engine, hint, actorIndex, reallocHint);
+    // Surface engine log lines this step produced (blocks, triggers, rewards) —
+    // but stop at the next player's turn start so their turn-start income
+    // isn't misread as the actor's own events.
+    for (const l of engine.getState().log.slice(logBefore)) {
+      if (/^Turn \d+:/.test(l.message)) break;
+      if (l.type !== 'info') console.log(`    · ${l.message}`);
+    }
     const a = engine.getState().players.find(pp => pp.id === player.id)!;
     console.log(`  ✓ ${step}  → fame ${a.fame} cr ${a.credits} loc ${a.location} pow ${fmtPower(a.currentPower)}`);
     fs.appendFileSync(TRANSCRIPT_FILE, JSON.stringify({ turn: state.turn, actor: player.name, step, after: { fame: a.fame, credits: a.credits, location: a.location, power: a.currentPower } }) + '\n');
   }
   saveState(engine.getState());
   console.log('');
-  cmdView();
+  viewOrHandoff(initialActor);
 }
 
 // ─── Entry ───────────────────────────────────────────────────────────────────

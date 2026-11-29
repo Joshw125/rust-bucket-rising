@@ -236,8 +236,8 @@ export interface InstallEffectData extends CardEffectData {
   conditionalMoves?: { trigger: string; amount: number };
   /** Efficient Routing install: pick ONE of these effects each turn start. */
   installChoice?: CardEffectData[];
-  /** Discount Countermeasures install: when you'd receive a hazard, you may discard a card to block it, then gain the listed bonus. */
-  reactionBlockHazard?: { discardCost: number; draw?: number; powerChoice?: number };
+  /** Discount Countermeasures install: when you'd receive a hazard, you may discard a card to block it (Nov 2026: once per turn, no refund). */
+  reactionBlockHazard?: { discardCost: number; draw?: number; powerChoice?: number; oncePerTurn?: boolean };
 }
 
 export interface ReactionData {
@@ -575,6 +575,7 @@ export interface PendingAction {
     choiceIndex?: number;
     mandatory?: boolean; // For mustTrash: can't skip
     deferredEffects?: CardEffectData; // Effects to apply after pending action resolves
+    deferredAllocation?: PowerAllocation | null; // Player's up-front allocation for deferred powerChoice
     bonusIfHadHazard?: { power?: number; credits?: number }; // For Scrap Shot
     moveOther?: number; // Chain moveOther after giveHazard
     targetPlayerIds?: number[]; // Valid target player IDs for moveOtherPlayer
@@ -615,6 +616,12 @@ export interface GameState {
   // UI state
   log: LogEntry[];
   pendingAction: PendingAction | null;
+
+  // Engine-internal resume support: queued turn-start "+N⚡ (choose)" allocations and
+  // install interactions beyond the one in pendingAction. Serialized so a host that
+  // round-trips the state through JSON (arena CLI, server restore) doesn't drop them.
+  installPowerQueue?: Array<{ cardTitle: string; powerAmount: number }> | null;
+  installInteractionQueue?: Array<{ type: string; cardTitle: string; data?: Record<string, unknown> }> | null;
 
   // Undo/Restart tracking
   hasRevealedInfo: boolean; // True if mission flipped, card revealed from stack, etc.

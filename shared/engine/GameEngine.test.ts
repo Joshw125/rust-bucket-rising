@@ -813,6 +813,11 @@ describe('Hazards', () => {
 
       const powerBefore = getTotalPower(vet.currentPower);
       engine['giveHazard'](vet, target);
+      // The +1⚡ on-give now prompts (physical parity) — resolve it
+      if (!engine.getState().pendingAction) (engine as any).drainPowerQueue();
+      if (engine.getState().pendingAction?.type === 'powerAllocation') {
+        engine.dispatch({ type: 'RESOLVE_PENDING', choice: 'weapons' } as any);
+      }
 
       expect(getTotalPower(vet.currentPower)).toBe(powerBefore + 1);
     });

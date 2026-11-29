@@ -31,7 +31,8 @@ cards. Missions sit at every location — those at 2–6 are **face-down until s
 ## Markets
 Once per turn at a station, you may **look through one stack** — it stays open afterward. You may
 buy **any card** from an open stack (Tier 1 stacks are always open). Installing costs the card's install cost; **one install per system**
-(new installs may replace old ones). Installed cards trigger every turn.
+(new installs may replace old ones). Installed cards trigger every turn, **starting the turn you
+install them** — like gear, a new install's benefit kicks in immediately.
 
 > ★ **Premium cards score:** any card costing **5+ credits awards Fame when you buy it** —
 > **+1** at cost 5–6, **+2** at cost 7.

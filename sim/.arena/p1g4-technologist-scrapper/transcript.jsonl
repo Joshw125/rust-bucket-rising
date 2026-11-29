@@ -1,0 +1,129 @@
+{"turn":1,"actor":"P1_Technologist","step":"play:Basic Engines","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":0,"computers":2,"engines":3,"logistics":2}}}
+{"turn":1,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":0,"computers":3,"engines":3,"logistics":2}}}
+{"turn":1,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":0,"computers":4,"engines":3,"logistics":2}}}
+{"turn":1,"actor":"P1_Technologist","step":"complete","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":1}}}
+{"turn":1,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":2,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":1}}}
+{"turn":1,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":2,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":1}}}
+{"turn":1,"actor":"P1_Technologist","step":"activate:logistics:0","after":{"fame":2,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":0}}}
+{"turn":1,"actor":"P1_Technologist","step":"buy:Computational Node","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":0}}}
+{"turn":1,"actor":"P1_Technologist","step":"end","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":0}}}
+{"turn":1,"actor":"P2_Scrapper","step":"play:Cheap Battery:e=1","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":1,"logistics":3}}}
+{"turn":1,"actor":"P2_Scrapper","step":"complete","after":{"fame":2,"credits":3,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":1,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":2,"credits":4,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":1,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":2,"credits":5,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":1,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":2,"credits":6,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":1,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":2,"credits":6,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":2}}}
+{"turn":1,"actor":"P2_Scrapper","step":"buyinstall:Cargo Relay:logistics","after":{"fame":2,"credits":1,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":3}}}
+{"turn":1,"actor":"P2_Scrapper","step":"activate:logistics:1","after":{"fame":2,"credits":1,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":0}}}
+{"turn":2,"actor":"P2_Scrapper","step":"end","after":{"fame":2,"credits":1,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":0}}}
+{"turn":2,"actor":"P1_Technologist","label":"Put +1⚡ into logistics (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":3,"engines":3,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"complete","after":{"fame":4,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":4,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":4,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":4,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":4,"credits":5,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"buyinstall:Cargo Relay:logistics","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":2}}}
+{"turn":2,"actor":"P1_Technologist","step":"move:fwd","after":{"fame":4,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P1_Technologist","step":"reallocate:l:e:1","after":{"fame":4,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"complete","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":2,"actor":"P1_Technologist","step":"end","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":2,"actor":"P2_Scrapper","label":"Put +1⚡ into logistics (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":0,"logistics":1}}}
+{"turn":2,"actor":"P2_Scrapper","step":"play:Basic Engines:e=2","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P2_Scrapper","step":"complete","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":2,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":4,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":2,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":4,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":2,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":4,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":2,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":4,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":1}}}
+{"turn":2,"actor":"P2_Scrapper","step":"buy:Engine Boosters","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":1}}}
+{"turn":2,"actor":"P2_Scrapper","step":"move:fwd","after":{"fame":4,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":0,"logistics":1}}}
+{"turn":3,"actor":"P2_Scrapper","step":"end","after":{"fame":4,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":0,"logistics":1}}}
+{"turn":3,"actor":"P1_Technologist","label":"Put +1⚡ into logistics (now 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":1,"engines":0,"logistics":2}}}
+{"turn":3,"actor":"P1_Technologist","label":"Put +1⚡ into engines (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":1,"engines":1,"logistics":2}}}
+{"turn":3,"actor":"P1_Technologist","step":"play:Basic Engines","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":1,"engines":3,"logistics":2}}}
+{"turn":3,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":3,"logistics":2}}}
+{"turn":3,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":1,"computers":3,"engines":3,"logistics":2}}}
+{"turn":3,"actor":"P1_Technologist","step":"complete","after":{"fame":8,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":3,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":8,"credits":1,"location":2,"power":{"weapons":1,"computers":2,"engines":3,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":8,"credits":2,"location":2,"power":{"weapons":1,"computers":2,"engines":3,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"move:fwd","after":{"fame":8,"credits":2,"location":3,"power":{"weapons":1,"computers":2,"engines":2,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"reallocate:e:l:1","after":{"fame":8,"credits":2,"location":3,"power":{"weapons":1,"computers":2,"engines":1,"logistics":1}}}
+{"turn":3,"actor":"P1_Technologist","step":"useinstall:logistics:gear:e>c=1","after":{"fame":8,"credits":2,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":1}}}
+{"turn":3,"actor":"P1_Technologist","step":"complete","after":{"fame":11,"credits":3,"location":3,"power":{"weapons":1,"computers":0,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"reveal:0","after":{"fame":11,"credits":3,"location":3,"power":{"weapons":1,"computers":0,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"buy:Remote Ops","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":0,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P1_Technologist","step":"end","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":0,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","label":"Put +1⚡ into engines (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":4,"credits":0,"location":2,"power":{"weapons":1,"computers":2,"engines":1,"logistics":1}}}
+{"turn":3,"actor":"P2_Scrapper","step":"complete","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":6,"credits":1,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":6,"credits":2,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":6,"credits":3,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":6,"credits":3,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":1}}}
+{"turn":3,"actor":"P2_Scrapper","step":"install:Engine Boosters:engines","after":{"fame":6,"credits":1,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":1}}}
+{"turn":3,"actor":"P2_Scrapper","step":"activate:logistics:0","after":{"fame":6,"credits":3,"location":2,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","step":"move:back","after":{"fame":6,"credits":3,"location":1,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":3,"actor":"P2_Scrapper","step":"buy:Weapons Core","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"end","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P1_Technologist","label":"Put +1⚡ into logistics (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":0,"engines":0,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","label":"Put +1⚡ into engines (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":0,"engines":1,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","step":"play:Computational Node","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":3,"engines":1,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":11,"credits":1,"location":3,"power":{"weapons":2,"computers":3,"engines":1,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":11,"credits":2,"location":3,"power":{"weapons":2,"computers":3,"engines":1,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":11,"credits":3,"location":3,"power":{"weapons":2,"computers":3,"engines":1,"logistics":1}}}
+{"turn":4,"actor":"P1_Technologist","step":"complete","after":{"fame":14,"credits":4,"location":3,"power":{"weapons":3,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P1_Technologist","step":"reveal:1","after":{"fame":14,"credits":4,"location":3,"power":{"weapons":3,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P1_Technologist","step":"buy:Nav Prediction","after":{"fame":14,"credits":0,"location":3,"power":{"weapons":4,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P1_Technologist","step":"end","after":{"fame":14,"credits":0,"location":3,"power":{"weapons":4,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","label":"Put +1⚡ into weapons (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":1,"computers":0,"engines":0,"logistics":0}},"note":null,"after":{"fame":6,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"play:Cheap Battery:w=1","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":2,"computers":2,"engines":0,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":2,"computers":2,"engines":0,"logistics":1}}}
+{"turn":4,"actor":"P2_Scrapper","step":"play:Basic Engines:e=2","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":2,"computers":2,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P2_Scrapper","step":"complete","after":{"fame":8,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":8,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":8,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"buy:Weapons Core","after":{"fame":8,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"move:fwd","after":{"fame":8,"credits":1,"location":2,"power":{"weapons":1,"computers":2,"engines":1,"logistics":0}}}
+{"turn":4,"actor":"P2_Scrapper","step":"complete:power","after":{"fame":10,"credits":1,"location":2,"power":{"weapons":2,"computers":0,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"end","after":{"fame":10,"credits":1,"location":2,"power":{"weapons":2,"computers":0,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","label":"Put +1⚡ into engines (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":14,"credits":0,"location":3,"power":{"weapons":4,"computers":2,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","label":"Put +1⚡ into engines (now 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":14,"credits":0,"location":3,"power":{"weapons":4,"computers":2,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Basic Engines","after":{"fame":14,"credits":0,"location":3,"power":{"weapons":4,"computers":2,"engines":4,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Cheap Battery:c=1","after":{"fame":14,"credits":0,"location":3,"power":{"weapons":4,"computers":3,"engines":4,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":14,"credits":1,"location":3,"power":{"weapons":4,"computers":3,"engines":4,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":14,"credits":2,"location":3,"power":{"weapons":4,"computers":3,"engines":4,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Remote Ops:c=1","after":{"fame":14,"credits":2,"location":3,"power":{"weapons":4,"computers":4,"engines":4,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"complete","after":{"fame":18,"credits":3,"location":3,"power":{"weapons":3,"computers":2,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"buy:Fuel Injector","after":{"fame":18,"credits":0,"location":3,"power":{"weapons":4,"computers":2,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Nav Prediction:c=1","after":{"fame":18,"credits":0,"location":3,"power":{"weapons":4,"computers":3,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"move:fwd","after":{"fame":18,"credits":0,"location":4,"power":{"weapons":4,"computers":3,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"complete","after":{"fame":22,"credits":1,"location":4,"power":{"weapons":1,"computers":3,"engines":3,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"play:Supply Check","after":{"fame":22,"credits":2,"location":4,"power":{"weapons":1,"computers":3,"engines":3,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"move:fwd","after":{"fame":22,"credits":2,"location":5,"power":{"weapons":1,"computers":3,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"reveal:0","after":{"fame":22,"credits":2,"location":5,"power":{"weapons":1,"computers":3,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P1_Technologist","step":"end","after":{"fame":22,"credits":2,"location":5,"power":{"weapons":1,"computers":3,"engines":2,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","label":"Put +1⚡ into computers (now 0)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":10,"credits":0,"location":2,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"move:fwd","after":{"fame":10,"credits":0,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":10,"credits":1,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":10,"credits":2,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":10,"credits":3,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":10,"credits":4,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"play:Supply Check","after":{"fame":10,"credits":5,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Scrapper","step":"buy:Afterburner Surge","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":6,"actor":"P2_Scrapper","step":"end","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":1,"engines":1,"logistics":0}}}
+{"turn":6,"actor":"P1_Technologist","label":"Put +1⚡ into weapons (now 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":1,"computers":0,"engines":0,"logistics":0}},"note":null,"after":{"fame":22,"credits":0,"location":5,"power":{"weapons":2,"computers":3,"engines":2,"logistics":1}}}
+{"turn":6,"actor":"P1_Technologist","label":"Put +1⚡ into computers (now 3)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":22,"credits":0,"location":5,"power":{"weapons":2,"computers":4,"engines":2,"logistics":1}}}
+{"turn":6,"actor":"P1_Technologist","step":"play:Computational Node","after":{"fame":22,"credits":0,"location":5,"power":{"weapons":2,"computers":6,"engines":2,"logistics":1}}}
+{"turn":6,"actor":"P1_Technologist","step":"play:Cheap Battery:l=1","after":{"fame":22,"credits":0,"location":5,"power":{"weapons":2,"computers":6,"engines":2,"logistics":2}}}
+{"turn":6,"actor":"P1_Technologist","step":"play:Cheap Battery:l=1","after":{"fame":22,"credits":0,"location":5,"power":{"weapons":2,"computers":6,"engines":2,"logistics":3}}}
+{"turn":6,"actor":"P1_Technologist","step":"complete","after":{"fame":27,"credits":1,"location":5,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P1_Technologist","step":"end","after":{"fame":27,"credits":1,"location":5,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Scrapper","label":"Put +1⚡ into computers (now 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":2,"engines":1,"logistics":0}}}
+{"turn":6,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":2,"engines":1,"logistics":1}}}
+{"turn":6,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":2,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Scrapper","step":"play:Cheap Battery:l=1","after":{"fame":11,"credits":0,"location":3,"power":{"weapons":2,"computers":2,"engines":1,"logistics":3}}}
+{"turn":6,"actor":"P2_Scrapper","step":"complete:logistics","after":{"fame":15,"credits":2,"location":3,"power":{"weapons":0,"computers":0,"engines":1,"logistics":4}}}
+{"turn":6,"actor":"P2_Scrapper","step":"activate:logistics:0","after":{"fame":15,"credits":4,"location":3,"power":{"weapons":0,"computers":0,"engines":1,"logistics":3}}}
+{"turn":6,"actor":"P2_Scrapper","step":"activate:logistics:1","after":{"fame":15,"credits":5,"location":3,"power":{"weapons":0,"computers":0,"engines":1,"logistics":0}}}
+{"turn":6,"actor":"P2_Scrapper","step":"buy:Refit Contract","after":{"fame":16,"credits":0,"location":3,"power":{"weapons":0,"computers":0,"engines":1,"logistics":0}}}
+{"turn":7,"actor":"P2_Scrapper","step":"end","after":{"fame":16,"credits":0,"location":3,"power":{"weapons":0,"computers":0,"engines":1,"logistics":0}}}

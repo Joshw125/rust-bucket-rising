@@ -39,6 +39,17 @@ function newGame(captainIds: string[] = ['navigator', 'scrapper']): GameEngine {
   return new GameEngine(captainIds.map((id, i) => ({ name: `P${i + 1}`, captain: cap(id) })));
 }
 
+/** Resolve queued "+N⚡ (choose)" prompts (triggered choice power now asks the
+ *  player instead of auto-allocating) by putting everything into `system`. */
+function flushPowerPrompts(engine: GameEngine, system: string = 'weapons'): void {
+  for (let i = 0; i < 10; i++) {
+    if (!engine.getState().pendingAction && !(engine as any).drainPowerQueue()) break;
+    const p = engine.getState().pendingAction;
+    if (!p || p.type !== 'powerAllocation') break;
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: system } as any);
+  }
+}
+
 beforeEach(() => {
   resetInstanceIdCounter();
 });
@@ -104,15 +115,18 @@ describe('v4 system abilities', () => {
     vet.currentPower.weapons = 6;
     expect(engine.canActivateSystem(vet, 'weapons', 1)).toBe(false);
 
-    // Hand the Veteran a hazard
+    // Hand the Veteran a hazard (avoid Scrambled Controls, whose held effect
+    // adds +1⚡ to ability costs and would change the arithmetic)
     const state = engine.getState();
-    const hz = state.hazardDeck.pop()!;
+    const hzIdx = state.hazardDeck.findIndex(h => h.id !== 'scrambled-controls');
+    const hz = state.hazardDeck.splice(hzIdx, 1)[0];
     vet.hand.push(hz);
     vet.hazardsInDeck = 1;
 
     expect(engine.canActivateSystem(vet, 'weapons', 1)).toBe(true);
     const powerBefore = vet.currentPower.weapons;
     expect(engine.activateSystem(vet, 'weapons', 1, target.id)).toBe(true);
+    flushPowerPrompts(engine, 'weapons'); // Veteran's +1 on-give now prompts
 
     expect(vet.currentPower.weapons).toBe(powerBefore - 3 + 1); // -3 cost, +1 Veteran on-give
     expect(vet.hand.filter(c => c.type === 'hazard')).toHaveLength(0);
@@ -285,6 +299,7 @@ describe('v4 buying', () => {
     const cardIdx = state.marketStacks[1][0].cards.length - 1;
     const powerBefore = getTotalPower(player.currentPower);
     expect(engine.buyCard(player, 1, 0, cardIdx)).toBe(true);
+    flushPowerPrompts(engine);
     expect(getTotalPower(player.currentPower)).toBe(powerBefore + 1);
   });
 });
@@ -373,8 +388,10 @@ describe('v4 rule-bender installs', () => {
 
     const c1 = player.hand[0];
     expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'logistics', source: 'installation', discardCardInstanceId: c1.instanceId })).toBe(true);
+    flushPowerPrompts(engine);
     const c2 = player.hand[0];
     expect(engine.dispatch({ type: 'USE_INSTALL_ABILITY', system: 'logistics', source: 'installation', discardCardInstanceId: c2.instanceId })).toBe(true);
+    flushPowerPrompts(engine);
     expect(getTotalPower(player.currentPower)).toBe(2);
   });
 
@@ -413,7 +430,7 @@ describe('v4 rule-bender installs', () => {
     expect(player.credits).toBe(creditsBefore + 1);
   });
 
-  it('Discount Countermeasures install blocks an incoming hazard (discard → draw + ⚡)', () => {
+  it('Discount Countermeasures blocks ONE incoming hazard per turn, no refund (Nov 2026)', () => {
     const engine = newGame();
     const attacker = engine.getPlayer(0)!;
     const defender = engine.getPlayer(1)!;
@@ -424,8 +441,19 @@ describe('v4 rule-bender installs', () => {
     const given = engine['giveHazard'](attacker, defender);
     expect(given).toBe(false); // blocked
     expect(defender.hazardsInDeck).toBe(0);
-    expect(defender.hand.length).toBe(handBefore); // -1 discard, +1 draw
-    expect(getTotalPower(defender.currentPower)).toBe(1);
+    expect(defender.hand.length).toBe(handBefore - 1); // discard is a real cost now
+    expect(getTotalPower(defender.currentPower)).toBe(0); // no ⚡ refund
+
+    // Second give the same turn is NOT blocked (once per turn)
+    const given2 = engine['giveHazard'](attacker, defender);
+    expect(given2).toBe(true);
+    expect(defender.hazardsInDeck).toBe(1);
+
+    // The block refreshes at the next turn start
+    engine.dispatch({ type: 'END_TURN' });
+    if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+    const given3 = engine['giveHazard'](attacker, defender);
+    expect(given3).toBe(false); // blocked again
   });
 });
 
@@ -456,10 +484,31 @@ describe('v4 play effects', () => {
     engine.dispatch({ type: 'RESOLVE_PENDING', choice: 1 });
     expect(engine.getState().pendingAction?.type).toBe('giveHazardUpTo');
     engine.dispatch({ type: 'RESOLVE_PENDING', choice: 2 });
+    flushPowerPrompts(engine); // +2⚡ per hazard now prompts
 
     expect(engine.getPlayer(1)!.hazardsInDeck).toBe(1);
     expect(engine.getPlayer(2)!.hazardsInDeck).toBe(1);
     expect(getTotalPower(player.currentPower)).toBe(4);
+  });
+
+  it('Temporal Jump: extra turn starts with a 3-card hand (Nov 2026)', () => {
+    const engine = newGame();
+    const player = engine.getCurrentPlayer();
+
+    playFromHand(engine, 'Temporal Jump');
+    expect(engine.getState().extraTurnQueued).toBe(true);
+
+    engine.dispatch({ type: 'END_TURN' });
+    if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+
+    // Same player goes again, with a reduced hand
+    expect(engine.getCurrentPlayer().id).toBe(player.id);
+    expect(player.hand.length).toBe(3);
+
+    // The next (normal) cleanup draws a full 5 again
+    engine.dispatch({ type: 'END_TURN' });
+    if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+    expect(player.hand.length).toBe(5);
   });
 
   it('Echo Engine: plays a COPY of the top of any discard (card stays put)', () => {
@@ -564,6 +613,7 @@ describe('v4 captain abilities', () => {
     player.credits = 0;
 
     expect(engine.clearHazard(player, navChip.instanceId)).toBe(true);
+    flushPowerPrompts(engine);
     expect(player.credits).toBe(1);
     expect(getTotalPower(player.currentPower)).toBe(1); // 2 spent, +1 from Daredevil
   });
@@ -577,6 +627,7 @@ describe('v4 captain abilities', () => {
     player.hand.push(inst);
     const powerBefore = getTotalPower(player.currentPower);
     expect(engine.installCard(player, inst.instanceId, 'engines')).toBe(true);
+    flushPowerPrompts(engine); // Engineer's +2 now prompts
     expect(getTotalPower(player.currentPower)).toBe(powerBefore + 2);
   });
 
@@ -588,8 +639,11 @@ describe('v4 captain abilities', () => {
 
     const handBefore = player.hand.length;
     engine.dispatch({ type: 'MOVE', direction: 1 }); // reveal L2
+    flushPowerPrompts(engine);
     engine.dispatch({ type: 'MOVE', direction: 1 }); // reveal L3
+    flushPowerPrompts(engine);
     engine.dispatch({ type: 'MOVE', direction: 1 }); // reveal L4 — capped, no bonus
+    flushPowerPrompts(engine);
 
     expect(player.captainRevealTriggersThisTurn).toBe(2);
     expect(getTotalPower(player.currentPower)).toBe(4);

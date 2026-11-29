@@ -119,8 +119,10 @@ export const TIER_1_CARDS: ActionCard[] = [
     system: 'logistics',
     effect: '+2 Credits',
     effectData: { credits: 2 },
-    installEffect: 'Reaction: discard a card to block a hazard, then +1 Card and +1⚡',
-    installData: { reactionBlockHazard: { discardCost: 1, draw: 1, powerChoice: 1 } },
+    // Nov 2026 balance: once per turn, no refund (was: unlimited + draw 1 + 1⚡,
+    // which hard-countered the Pirate/Veteran and made give-spam feed the defender)
+    installEffect: 'Reaction (once per turn): discard a card to block a hazard',
+    installData: { reactionBlockHazard: { discardCost: 1, oncePerTurn: true } },
     copies: 4,
     flavor: "If we don't use 'em, we'll just sell 'em.",
   },
@@ -821,7 +823,9 @@ export const TIER_3_CARDS: ActionCard[] = [
     cost: 8,
     system: 'computers',
     fame: 2,
-    effect: 'Once per game: take an extra turn after this one',
+    // Nov 2026 balance: the extra turn starts with a 3-card hand (was a full 5 —
+    // it decided two straight playtest games as a free second turn)
+    effect: 'Once per game: take an extra turn after this one (draw only 3 cards for it)',
     effectData: { oneTimeUse: true, extraTurn: true },
     copies: 1,
     flavor: 'The producers swear this violates nothing important.',
