@@ -407,7 +407,12 @@ function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
     }
     case 'missionReward': {
       const amt = d.powerAmount ?? 1;
-      for (const s of SYSTEMS) moves.push(rp(s, `Put +${amt}⚡ into ${s} (${player.currentPower[s]} → ${Math.min(player.maxPower[s], player.currentPower[s] + amt)})`));
+      for (const s of SYSTEMS) {
+        const label = d.rewardType === 'gear' && !amt
+          ? `Install the gear in your ${s} slot${(player.gear as any)?.[s] ? ' (replaces current gear)' : ''}`
+          : `Put +${amt}⚡ into ${s} (${player.currentPower[s]} → ${Math.min(player.maxPower[s], player.currentPower[s] + amt)})`;
+        moves.push(rp(s, label));
+      }
       return moves;
     }
 
@@ -855,6 +860,14 @@ function cmdAct(args: string[]) {
   if (systemOverride && (action.type === 'INSTALL_CARD' || action.type === 'BUY_AND_INSTALL')) {
     action = { ...(action as any), targetSystem: systemOverride };
   }
+  // powerAllocation pending + --alloc → SPLIT allocation overrides the all-in-one menu pick
+  if (!chosen.needsAlloc && allocStr && state.pendingAction?.type === 'powerAllocation') {
+    const amt = (state.pendingAction.data as any)?.powerAmount ?? 1;
+    const alloc = parseAlloc(allocStr);
+    const sum = alloc ? SYSTEMS.reduce((a, s) => a + (alloc as any)[s], 0) : -1;
+    if (!alloc || sum !== amt) { console.error(`--alloc must sum to ${amt} (e.g. --alloc w=1,c=${Math.max(0, amt - 1)}).`); process.exit(1); }
+    action = { type: 'RESOLVE_PENDING', choice: alloc } as any;
+  }
 
   const ok = engine.dispatch(action);
   if (!ok) { console.error(`Engine REJECTED action: ${JSON.stringify(action)}. (State unchanged.)`); process.exit(1); }
@@ -963,7 +976,8 @@ function cmdAuto(args: string[]) {
 
 // Resolve any pending sub-decisions automatically, guided by an optional hint
 // (e.g. reward preference "credits"/"power"/a system name). Defaults are sensible.
-function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number, reallocHint?: PowerReallocation[]) {
+/** Returns true when a decision needs the player (do-loop halts and surfaces it). */
+function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number, reallocHint?: PowerReallocation[], srcType?: string): boolean {
   let guard = 0;
   while (engine.getState().pendingAction && guard++ < 30) {
     const state = engine.getState();
@@ -994,9 +1008,13 @@ function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number,
         ?? choices.find(c => !/hazard/i.test(c.label))
         ?? pick;
     } else if (p.type === 'trashCard' && !p.data?.mandatory) {
-      // Optional trash default: thin a Supply Check if available, else skip
-      // (never auto-trash batteries/engines — players usually want that power).
-      pick = choices.find(c => /Trash Supply Check/.test(c.label))
+      // A trash the player PAID for (3⚡ Logistics ability) is a deliberate pick —
+      // surface it instead of guessing. Card-rider mayTrash keeps the safe default.
+      if (srcType === 'ACTIVATE_ABILITY') return true;
+      // Optional trash default: a held hazard first (dumping one is ~always right),
+      // then thin a Supply Check, else skip (never auto-trash batteries/engines).
+      pick = choices.find(c => /Trash .*(hazard)/i.test(c.label))
+        ?? choices.find(c => /Trash Supply Check/.test(c.label))
         ?? choices.find(c => c.label.startsWith('Skip'))
         ?? pick;
     } else if (p.type === 'missionRewardChoice') {
@@ -1004,26 +1022,21 @@ function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number,
       const found = choices.find(c => /Credits|credit/.test(c.label) === wantCredits);
       if (found && hint) pick = found;
     } else if (p.type === 'missionReward' || p.type === 'powerAllocation') {
-      if (hint) {
-        const sys = SYS_FROM_ABBR[hint[0]?.toLowerCase()] ?? (SYSTEMS.includes(hint as SystemType) ? hint as SystemType : undefined);
-        const found = sys ? choices.find(c => c.label.includes(sys)) : undefined;
-        if (found) pick = found;
-      } else {
-        // default: the source card's own printed system when known and not capped,
-        // else feed the lowest current-power system to spread out
-        const srcTitle = (p.data as any)?.cardTitle as string | undefined;
-        const srcCard = srcTitle ? ALL_ACTION_CARDS.find(c => c.title === srcTitle) : undefined;
-        const ownSys = srcCard?.system && player.currentPower[srcCard.system] < player.maxPower[srcCard.system]
-          ? srcCard.system : undefined;
-        const lowest = [...SYSTEMS].sort((a, b) => player.currentPower[a] - player.currentPower[b])[0];
-        const target = ownSys ?? lowest;
-        pick = choices.find(c => c.label.includes(target)) ?? pick;
-      }
+      // These are the "your choice" decisions (gear slot, +N⚡ choose-a-system from
+      // trophies/gear/buy triggers). A usable hint resolves them; otherwise HALT and
+      // hand the decision to the player instead of guessing — the physical game asks.
+      // 'credits'/'power' are reward-TYPE hints, not system hints ('credits' must not parse as c=computers)
+      const sysHint = hint && hint !== 'credits' && hint !== 'power' ? hint : undefined;
+      const sys = sysHint ? (SYS_FROM_ABBR[sysHint[0]?.toLowerCase()] ?? (SYSTEMS.includes(sysHint as SystemType) ? sysHint as SystemType : undefined)) : undefined;
+      const found = sys ? choices.find(c => c.label.includes(sys)) : undefined;
+      if (!found) return true;
+      pick = found;
     }
     const ok = engine.dispatch(pick.action);
     if (ok) { console.log(`  (auto-resolved ${p.type}: ${pick.label})`); }
     else { console.error(`  (pending ${p.type}: could not resolve, picking null)`); engine.dispatch({ type: 'RESOLVE_PENDING', choice: null }); }
   }
+  return false;
 }
 
 // Best-effort explanation for why the engine rejected a step, so brains don't waste turns.
@@ -1259,7 +1272,14 @@ function cmdDo(steps: string[]) {
       console.error(`  (batch halted — remaining steps skipped; review and re-issue, ending with "end")`);
       break;
     }
-    resolvePendings(engine, hint, actorIndex, reallocHint);
+    const needsPlayer = resolvePendings(engine, hint, actorIndex, reallocHint, action.type);
+    if (needsPlayer) {
+      const pend = engine.getState().pendingAction!;
+      console.log(`  ⏸ YOUR CHOICE (${pend.type}) — remaining steps skipped.`);
+      console.log(`  Run "view" for the numbered options, answer with "act <index>", then continue your turn (finish with "end").`);
+      console.log(`  (Tip: hints avoid the pause — complete:weapons, complete:credits, etc.)`);
+      break;
+    }
     // Surface engine log lines this step produced (blocks, triggers, rewards) —
     // but stop at the next player's turn start so their turn-start income
     // isn't misread as the actor's own events.

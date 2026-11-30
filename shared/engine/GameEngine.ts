@@ -1205,6 +1205,19 @@ export class GameEngine {
   }
 
   endTurn(): void {
+    // An unanswered "+N⚡ (choose)" prompt or queued grant must not be LOST by
+    // ending the turn — the physical player would simply take the power, so
+    // bank it cap-aware instead.
+    const endingPlayer = this.getCurrentPlayer();
+    const pa = this.state.pendingAction;
+    if (pa?.type === 'powerAllocation' && pa.playerId === endingPlayer.id && ((pa.data as any)?.powerAmount ?? 0) > 0) {
+      this.gainChoicePower(endingPlayer, (pa.data as any).powerAmount, (pa.data as any).cardTitle ?? 'unanswered choice power');
+      this.state.pendingAction = null;
+    }
+    while (this._pendingInstallPowerChoices && this._pendingInstallPowerChoices.length > 0) {
+      const g = this._pendingInstallPowerChoices.shift()!;
+      this.gainChoicePower(endingPlayer, g.powerAmount, g.cardTitle ?? 'queued choice power');
+    }
     // Transition to cleanup phase which handles end-of-turn logic
     this.enterCleanupPhase();
   }
