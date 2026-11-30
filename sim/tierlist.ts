@@ -29,14 +29,14 @@ const OUT_FILE = path.join(__dirname2, '..', 'design', 'TIER-LIST.md');
 // ─── Curated flags from the Nov 2026 reasoning campaign ──────────────────────
 const CARD_FLAGS: Record<string, string> = {
   'Remote Ops': 'Adjacent completion deletes travel tempo and wins races without committing position. Swiss R1: two more flags — Ranger kept its off-station bonus WHILE completing remotely (+9 turn), Technologist double-completed standing still. Consistently winner-skewed. Top nerf candidate (adjacent-only is already the limit; consider +1⚡ surcharge or once/turn).',
-  'Temporal Jump': 'Decided two straight games pre-nerf. Now draws only 3 cards for the extra turn (Nov 2026) — re-test.',
+  'Temporal Jump': 'Decided two straight games pre-nerf; POST-NERF (3-card hand) it decided a FOURTH (Swiss R3 g6: bought remotely via Market Insider, to hand via Refit Contract, played same turn — double-turn cross from 19→24). Still the strongest card in the pool; next levers: cost 9-10, or "cannot be played the turn it is bought".',
   'Discount Countermeasures': 'NERF VERIFIED (Swiss R1): block taxes a hand card, stacks (2 installs = 2 blocks/turn), overloadable by burst — Pirate went 0-26 pre-nerf to 27-12 win post-nerf. Healthy now. NOTE: human playtests rarely buy it (arena brains bought it constantly) — likely reflects aggro-heavy arena metas.',
   'Intimidation': 'Combos with Engineer auto-W income (W→credits conversion ran a 15-credit spike turn). Healthy but watch.',
   'Chain Reaction': 'Multi-give + ⚡ rider; any-location targeting per card text — confirm range is intended.',
   'Mag-Leash': 'Pirate synergy: 0-power give (+2 fame) with displacement.',
   'Quantum Core': 'Draw rider re-drew Temporal Jump for the game-2 comeback; strong but fair.',
   'Scrap Furnace': 'Trash-cost power; pre-fix it paid without a trash (fixed). Chains with trash trophies.',
-  'Market Insider': 'Remote buying removes the mission-vs-station tradeoff for economy decks; watch.',
+  'Market Insider': 'Remote buying removes the mission-vs-station tradeoff for economy decks. Swiss R3: enabled the Broker\'s buy-anything-play-it-now ceiling (with Refit Contract + Temporal Jump). Joins Remote Ops as a confirmed watch/nerf candidate.',
   'Salvage Network': 'Core of the Tycoon 15-credit spike turn.',
   'Engine Boosters': 'Free move/turn makes 2-mission turns routine; strongest T1 install in practice.',
   'Overdrive Governor': 'The 8-cap matters for snowball decks; mostly bought as a play card in practice.',
@@ -64,17 +64,17 @@ const HAZARD_FLAGS: Record<string, string> = {
 };
 const CAPTAIN_NOTES: Record<string, string> = {
   engineer: 'Install engine compounds hard; auto-W income now steerable via prompts. Won the 4p blowout (33).',
-  technologist: 'Dual reallocation makes every mixed requirement reachable; won 2 of 2 as mission-rush.',
+  technologist: 'Dual reallocation makes every mixed requirement reachable. Swiss R3: won 32-26 via a +10 reply turn; its brain COUNTED the reallocate converting a miss into a completion 3 times, including the decisive final mission. Quietly strong — the effect is invisible until you track it.',
   navigator: 'Free move = reveal/snipe/deny tempo; won 2 (incl. stealing game B as closer seat).',
-  wanderer: 'Reveal bonuses + deep rush = fastest 2p wins (Swiss R1 g2: 25-17 in FIVE turns; R2: 15 fame by T3 again, 2-0 in Swiss). New R2 data: the engine is FRONT-LOADED — it stalled 3 turns once the board was face-up and needed the closer seat to win. Cap is already 2/turn, so the nerf shape is SIZE: +1⚡ instead of +2.',
-  broker: 'Double-activate + Merchant Escort trophy = 4cr/turn engine; won its 2p game.',
+  wanderer: 'Reveal bonuses + deep rush = fastest 2p wins. 3-0 IN SWISS (25-17, 25-19, 25-24): front-loaded burst, 3-turn stall, then power-refund mission chains close it out. R3 was its closest — a fast P1 stealing reveals almost beat it. Top captain-nerf candidate; shape is SIZE (+1⚡ per reveal instead of +2; the 2/turn cap already exists).',
+  broker: 'Double-activate + Merchant Escort trophy = 4cr/turn engine. Swiss R3: ceiling found — trophy engine + Refit Contract (buy-to-hand) + Market Insider (buy-anywhere) + Temporal Jump = buy-anything-play-it-now, 31-27 over Tycoon with 7/5/9-fame closing turns. The kit is real but rides on three specific cards.',
   ranger: 'Off-station income won in 2p; collapsed at 4p (linear income, stripped board).',
   tycoon: 'Bank-3 alone is too slow; wins came from trophy+Intimidation credit SPIKES (and Temporal Jump). Swiss R2 (2-7 overall now): its own seat-brain called the bank "never decisive" — worth ~1-3 credits/turn, and the cap makes it dead once income exceeds spending. Weakest captain by record.',
-  veteran: 'Give-refund aggro works as a hybrid; dormant vs blockers. Won its 2p game.',
+  veteran: 'Give-refund aggro works as a hybrid; dormant vs blockers (blocked gives refund NOTHING — ruled in play). Swiss R2-R3: 2-0 as a closer — won 26-22 and 29-27, both via +8/+9 LAST-SEAT reply/closing chains (Arms Deal bolt → adjacent mission). The captain is mid; the player pattern (deep chains + reply timing) is what wins.',
   strategist: 'Won without using its kit — draw-filter rarely mattered; needs a look.',
-  daredevil: 'Swiss R1 g6 (vs Pirate): the kit is REAL under fire — clears ran net-profitable three turns running; loses to hazard BLOAT, not refund failure. R2: FIRST WIN (27-26 vs Tycoon) with ZERO kit triggers in 8 turns — pure mission velocity + closer seat. Vs passive tables the captain is blank; both seat-brains converged on a self-activating hook (pull/clear hazards itself profitably).',
-  scrapper: 'First win in Swiss R1 (27-18 vs Tycoon) using the actual kit: Refit Contract trash + buy/trash trophies compounded into power. Earlier "weakest kit" read softens: it needs trash OUTLETS bought early, then it functions.',
-  pirate: 'BY DESIGN unhinged (user ruling). Post-DC-nerf: 2-0 in Swiss (27-12, then 28-4 vs Scrapper the "counter" kit, which trashed 2 hazards vs 13 landed). The burst math is the issue: blockers scale linearly + cost a card each, banked Weapons Cores make gives 1⚡, so a 3-turn bank = 5-7 gives = +6/+10 fame turns. 2p oppression confirmed; levers if wanted: fame-per-turn cap on gives, free block discards, or Weapons Core stack cap.',
+  daredevil: 'Swiss R1 (vs Pirate): the kit is REAL under fire — clears ran net-profitable; loses to hazard BLOAT. R2-R3: TWO WINS (27-26, 32-21) with ZERO career kit triggers — pure install-velocity + snipes + margin-managed crossing. The kit question is settled: vs passive tables the captain is blank; every seat-brain across 3 games converged on a self-activating hook (pull/clear hazards from deck or discard profitably).',
+  scrapper: 'First win in Swiss R1 (27-18) using the actual kit: Refit Contract + buy/trash trophies. But R2-R3 exposed the dependency: in TWO later games no trash outlet appeared in any revealed stack and the passive earned ZERO credits all game. The kit is market-lottery-dependent like no other captain\'s. Fix candidates: innate cheaper trash (2⚡), or a starting outlet card in place of one Supply Check.',
+  pirate: 'BY DESIGN unhinged (user ruling). Post-DC-nerf: 3-0 IN SWISS (27-12, 28-4, 26-9). Every counter has now lost: blocking (R2), trash-monetizing (R2), racing+running (R3 — a 20-12 raw lead became 9 after -11 hazards; chase costs 1 Engines so running fails). Burst math: banked Cores = 1⚡ gives, 9-give turns = +14 fame + opponent hazard burial. The 6⚡ cap doesn\'t bind (interleaving). 2p oppression is now DATA, not vibes — remaining levers: per-turn give-fame cap, free block discards, Core stack cap, or pricier chase denial.',
 };
 const STRATEGY_NOTES: Array<[string, string]> = [
   ['Mission rush', 'Best record (2 wins + the 4p blowout). Chained completions + treadmill replacements outpace everything when power income keeps up; stalls without power cards (turn-5 droughts).'],

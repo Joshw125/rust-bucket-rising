@@ -1,0 +1,196 @@
+{"turn":1,"actor":"P1_Broker","step":"play:Basic Engines","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":2}}}
+{"turn":1,"actor":"P1_Broker","step":"play:Cheap Battery:l=1","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":3}}}
+{"turn":1,"actor":"P1_Broker","step":"play:Cheap Battery:l=1","after":{"fame":0,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":4}}}
+{"turn":1,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":0,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":4}}}
+{"turn":1,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":0,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":4}}}
+{"turn":1,"actor":"P1_Broker","step":"complete:logistics","after":{"fame":2,"credits":2,"location":1,"power":{"weapons":1,"computers":1,"engines":1,"logistics":5}}}
+{"turn":1,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":2,"credits":3,"location":1,"power":{"weapons":1,"computers":1,"engines":1,"logistics":4}}}
+{"turn":1,"actor":"P1_Broker","step":"buy:Cargo Relay","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":1,"logistics":4}}}
+{"turn":1,"actor":"P1_Broker","step":"end","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":1,"logistics":4}}}
+{"turn":1,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":0,"credits":1,"location":1,"power":{"weapons":0,"computers":2,"engines":1,"logistics":2}}}
+{"turn":1,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":0,"credits":2,"location":1,"power":{"weapons":0,"computers":2,"engines":1,"logistics":2}}}
+{"turn":1,"actor":"P2_Tycoon","step":"play:Cheap Battery:w=1","after":{"fame":0,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":1,"actor":"P2_Tycoon","step":"play:Cheap Battery:e=1","after":{"fame":0,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":2}}}
+{"turn":1,"actor":"P2_Tycoon","step":"play:Cheap Battery:c=1","after":{"fame":0,"credits":2,"location":1,"power":{"weapons":1,"computers":3,"engines":2,"logistics":2}}}
+{"turn":1,"actor":"P2_Tycoon","label":"Put +1⚡ into weapons (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":"weapons"},"note":null,"after":{"fame":2,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":1,"actor":"P2_Tycoon","step":"buy:Cargo Relay","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","step":"end","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"play:Cheap Battery:l=1","after":{"fame":2,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":1,"logistics":5}}}
+{"turn":2,"actor":"P1_Broker","step":"complete","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":4}}}
+{"turn":2,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":4,"credits":2,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":3}}}
+{"turn":2,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":4,"credits":4,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":4,"credits":5,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":4,"credits":6,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":4,"credits":7,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":4,"credits":8,"location":1,"power":{"weapons":0,"computers":1,"engines":0,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","label":"Put +1⚡ into engines (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":4,"credits":3,"location":1,"power":{"weapons":0,"computers":1,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"buy:Engine Boosters","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P1_Broker","step":"end","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":2,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":2,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":2,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":2,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":1,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","step":"play:Basic Engines:e=2","after":{"fame":2,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":2}}}
+{"turn":2,"actor":"P2_Tycoon","label":"Install the gear in your weapons slot","action":{"type":"RESOLVE_PENDING","choice":"weapons"},"note":null,"after":{"fame":4,"credits":6,"location":1,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P2_Tycoon","step":"activate:logistics:0","after":{"fame":4,"credits":7,"location":1,"power":{"weapons":1,"computers":1,"engines":2,"logistics":0}}}
+{"turn":2,"actor":"P2_Tycoon","label":"Put +1⚡ into logistics (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":4,"credits":2,"location":1,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":2,"actor":"P2_Tycoon","step":"buy:Discount Countermeasures","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"end","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":3,"actor":"P1_Broker","label":"Put +1⚡ into logistics (2 → 3)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":1,"logistics":3}}}
+{"turn":3,"actor":"P1_Broker","step":"play:Cheap Battery:l=1","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":1,"logistics":4}}}
+{"turn":3,"actor":"P1_Broker","step":"play:Cheap Battery:l=1","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":1,"logistics":5}}}
+{"turn":3,"actor":"P1_Broker","step":"play:Basic Engines","after":{"fame":4,"credits":0,"location":1,"power":{"weapons":0,"computers":1,"engines":3,"logistics":5}}}
+{"turn":3,"actor":"P1_Broker","step":"complete:logistics","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":3}}}
+{"turn":3,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":6,"credits":2,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":2}}}
+{"turn":3,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":6,"credits":4,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":1}}}
+{"turn":3,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":6,"credits":5,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":1}}}
+{"turn":3,"actor":"P1_Broker","step":"install:Engine Boosters:engines","after":{"fame":6,"credits":3,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":1}}}
+{"turn":3,"actor":"P1_Broker","step":"buy:Computational Node","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":1}}}
+{"turn":3,"actor":"P1_Broker","step":"end","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":4,"credits":1,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":4,"credits":2,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":4,"credits":3,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":4,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"play:Cheap Battery:e=1","after":{"fame":4,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"play:Cheap Battery:l=1","after":{"fame":4,"credits":4,"location":1,"power":{"weapons":1,"computers":2,"engines":3,"logistics":2}}}
+{"turn":3,"actor":"P2_Tycoon","label":"Put +1⚡ into engines (3 → 4)","action":{"type":"RESOLVE_PENDING","choice":"engines"},"note":null,"after":{"fame":6,"credits":4,"location":1,"power":{"weapons":1,"computers":0,"engines":4,"logistics":1}}}
+{"turn":3,"actor":"P2_Tycoon","step":"activate:logistics:0","after":{"fame":6,"credits":5,"location":1,"power":{"weapons":1,"computers":0,"engines":4,"logistics":0}}}
+{"turn":3,"actor":"P2_Tycoon","step":"move:fwd","after":{"fame":6,"credits":5,"location":2,"power":{"weapons":1,"computers":0,"engines":3,"logistics":0}}}
+{"turn":3,"actor":"P2_Tycoon","step":"move:fwd","after":{"fame":6,"credits":5,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":0}}}
+{"turn":3,"actor":"P2_Tycoon","step":"reveal:0","after":{"fame":6,"credits":5,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":0}}}
+{"turn":3,"actor":"P2_Tycoon","step":"buy:Scrap Furnace","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P2_Tycoon","step":"end","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P1_Broker","label":"Put +1⚡ into logistics (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":2}}}
+{"turn":4,"actor":"P1_Broker","step":"play:Cheap Battery:l=1","after":{"fame":6,"credits":0,"location":1,"power":{"weapons":0,"computers":0,"engines":3,"logistics":3}}}
+{"turn":4,"actor":"P1_Broker","step":"move:fwd","after":{"fame":6,"credits":0,"location":2,"power":{"weapons":0,"computers":0,"engines":3,"logistics":3}}}
+{"turn":4,"actor":"P1_Broker","step":"move:fwd","after":{"fame":6,"credits":0,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":3}}}
+{"turn":4,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":6,"credits":2,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":2}}}
+{"turn":4,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":6,"credits":4,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":6,"credits":5,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":6,"credits":6,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":6,"credits":7,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":6,"credits":8,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","label":"REVEAL market stack #1","action":{"type":"REVEAL_STACK","station":3,"stackIndex":1},"note":null,"after":{"fame":6,"credits":8,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","step":"buyinstall:Refit Contract:computers","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P1_Broker","step":"end","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P2_Tycoon","label":"Put +1⚡ into weapons (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":1,"computers":0,"engines":0,"logistics":0}},"note":null,"after":{"fame":7,"credits":1,"location":3,"power":{"weapons":2,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P2_Tycoon","label":"Put +1⚡ into weapons (2 → 3)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":1,"computers":0,"engines":0,"logistics":0}},"note":null,"after":{"fame":7,"credits":2,"location":3,"power":{"weapons":3,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":7,"credits":3,"location":3,"power":{"weapons":3,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":7,"credits":4,"location":3,"power":{"weapons":3,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P2_Tycoon","step":"play:Discount Countermeasures","after":{"fame":7,"credits":6,"location":3,"power":{"weapons":3,"computers":0,"engines":2,"logistics":0}}}
+{"turn":4,"actor":"P2_Tycoon","step":"play:Cheap Battery:l=1","after":{"fame":7,"credits":6,"location":3,"power":{"weapons":3,"computers":0,"engines":2,"logistics":1}}}
+{"turn":4,"actor":"P2_Tycoon","label":"Put +3⚡ into logistics (1 → 4)","action":{"type":"RESOLVE_PENDING","choice":"logistics"},"note":null,"after":{"fame":11,"credits":6,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":4}}}
+{"turn":4,"actor":"P2_Tycoon","step":"activate:logistics:0","after":{"fame":11,"credits":7,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":3}}}
+{"turn":4,"actor":"P2_Tycoon","step":"reveal:2","after":{"fame":11,"credits":7,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":3}}}
+{"turn":4,"actor":"P2_Tycoon","step":"buy:Synced Loop","after":{"fame":12,"credits":2,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","step":"end","after":{"fame":12,"credits":2,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":3}}}
+{"turn":5,"actor":"P1_Broker","label":"Put +1⚡ into weapons (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":1,"computers":0,"engines":0,"logistics":0}},"note":null,"after":{"fame":7,"credits":0,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"play:Cheap Battery:c=1","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"play:Cheap Battery:c=1","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":1,"computers":2,"engines":2,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"play:Cargo Relay:l=2","after":{"fame":7,"credits":0,"location":3,"power":{"weapons":1,"computers":2,"engines":2,"logistics":3}}}
+{"turn":5,"actor":"P1_Broker","label":"Install the gear in your weapons slot","action":{"type":"RESOLVE_PENDING","choice":"weapons"},"note":null,"after":{"fame":11,"credits":0,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":3}}}
+{"turn":5,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":11,"credits":2,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":2}}}
+{"turn":5,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":11,"credits":4,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":11,"credits":5,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":11,"credits":6,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"reveal:3","after":{"fame":11,"credits":6,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"buy:Feedback Surge","after":{"fame":12,"credits":1,"location":3,"power":{"weapons":0,"computers":0,"engines":0,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"play:Feedback Surge:w=1,c=1,e=1","after":{"fame":12,"credits":1,"location":3,"power":{"weapons":1,"computers":1,"engines":1,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"move:fwd","after":{"fame":12,"credits":1,"location":4,"power":{"weapons":1,"computers":1,"engines":1,"logistics":1}}}
+{"turn":5,"actor":"P1_Broker","step":"end","after":{"fame":12,"credits":1,"location":4,"power":{"weapons":1,"computers":1,"engines":1,"logistics":1}}}
+{"turn":5,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":12,"credits":3,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":12,"credits":3,"location":3,"power":{"weapons":0,"computers":2,"engines":0,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","step":"play:Basic Engines:e=2","after":{"fame":12,"credits":3,"location":3,"power":{"weapons":0,"computers":2,"engines":2,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","step":"play:Cheap Battery:w=1","after":{"fame":12,"credits":3,"location":3,"power":{"weapons":1,"computers":2,"engines":2,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":12,"credits":4,"location":3,"power":{"weapons":1,"computers":2,"engines":2,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","step":"play:Discount Countermeasures","after":{"fame":12,"credits":6,"location":3,"power":{"weapons":1,"computers":2,"engines":2,"logistics":3}}}
+{"turn":5,"actor":"P2_Tycoon","step":"complete:credits","after":{"fame":15,"credits":9,"location":3,"power":{"weapons":1,"computers":0,"engines":1,"logistics":1}}}
+{"turn":5,"actor":"P2_Tycoon","step":"activate:logistics:0","after":{"fame":15,"credits":10,"location":3,"power":{"weapons":1,"computers":0,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Tycoon","step":"buyinstall:Targeting Array:weapons","after":{"fame":15,"credits":4,"location":3,"power":{"weapons":2,"computers":0,"engines":1,"logistics":0}}}
+{"turn":5,"actor":"P2_Tycoon","step":"play:Cargo Relay","after":{"fame":15,"credits":4,"location":3,"power":{"weapons":2,"computers":0,"engines":1,"logistics":2}}}
+{"turn":5,"actor":"P2_Tycoon","step":"buy:Overclocked Processor","after":{"fame":15,"credits":1,"location":3,"power":{"weapons":2,"computers":0,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","step":"end","after":{"fame":15,"credits":1,"location":3,"power":{"weapons":2,"computers":0,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P1_Broker","label":"Put +1⚡ into logistics (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":12,"credits":0,"location":4,"power":{"weapons":2,"computers":1,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P1_Broker","step":"play:Computational Node:c=2","after":{"fame":12,"credits":0,"location":4,"power":{"weapons":2,"computers":3,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P1_Broker","step":"play:Basic Engines","after":{"fame":12,"credits":0,"location":4,"power":{"weapons":2,"computers":3,"engines":3,"logistics":2}}}
+{"turn":6,"actor":"P1_Broker","step":"complete:logistics","after":{"fame":15,"credits":0,"location":4,"power":{"weapons":0,"computers":2,"engines":2,"logistics":4}}}
+{"turn":6,"actor":"P1_Broker","step":"move:back","after":{"fame":15,"credits":0,"location":3,"power":{"weapons":0,"computers":2,"engines":2,"logistics":4}}}
+{"turn":6,"actor":"P1_Broker","step":"useinstall:logistics:gear:l>e=1","after":{"fame":15,"credits":0,"location":3,"power":{"weapons":0,"computers":2,"engines":3,"logistics":3}}}
+{"turn":6,"actor":"P1_Broker","label":"Put +1⚡ into logistics (2 → 3)","action":{"type":"RESOLVE_PENDING","choice":"logistics"},"note":null,"after":{"fame":19,"credits":2,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":3}}}
+{"turn":6,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":19,"credits":4,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":2}}}
+{"turn":6,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":19,"credits":6,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":19,"credits":7,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":19,"credits":8,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":19,"credits":9,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P1_Broker","step":"buyinstall:Market Insider:weapons","after":{"fame":19,"credits":1,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P1_Broker","step":"end","after":{"fame":19,"credits":1,"location":3,"power":{"weapons":0,"computers":1,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":15,"credits":2,"location":3,"power":{"weapons":3,"computers":1,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":15,"credits":2,"location":3,"power":{"weapons":3,"computers":2,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":15,"credits":3,"location":3,"power":{"weapons":3,"computers":2,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":15,"credits":4,"location":3,"power":{"weapons":3,"computers":2,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","step":"play:Cheap Battery:c=1","after":{"fame":15,"credits":4,"location":3,"power":{"weapons":3,"computers":3,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","step":"activate:weapons:0","after":{"fame":15,"credits":4,"location":3,"power":{"weapons":1,"computers":3,"engines":1,"logistics":2}}}
+{"turn":6,"actor":"P2_Tycoon","label":"Put +1⚡ into engines (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":"engines"},"note":null,"after":{"fame":18,"credits":5,"location":3,"power":{"weapons":0,"computers":0,"engines":2,"logistics":1}}}
+{"turn":6,"actor":"P2_Tycoon","step":"move:fwd","after":{"fame":18,"credits":5,"location":4,"power":{"weapons":0,"computers":0,"engines":1,"logistics":1}}}
+{"turn":6,"actor":"P2_Tycoon","step":"move:fwd","after":{"fame":18,"credits":5,"location":5,"power":{"weapons":0,"computers":0,"engines":0,"logistics":1}}}
+{"turn":6,"actor":"P2_Tycoon","step":"activate:logistics:0","after":{"fame":18,"credits":6,"location":5,"power":{"weapons":0,"computers":0,"engines":0,"logistics":0}}}
+{"turn":6,"actor":"P2_Tycoon","step":"reveal:0","after":{"fame":18,"credits":6,"location":5,"power":{"weapons":0,"computers":0,"engines":0,"logistics":0}}}
+{"turn":6,"actor":"P2_Tycoon","step":"install:Synced Loop:computers","after":{"fame":18,"credits":3,"location":5,"power":{"weapons":0,"computers":0,"engines":0,"logistics":0}}}
+{"turn":6,"actor":"P2_Tycoon","step":"play:Scrap Furnace:c=2","after":{"fame":18,"credits":3,"location":5,"power":{"weapons":0,"computers":0,"engines":0,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","step":"end","after":{"fame":18,"credits":3,"location":5,"power":{"weapons":0,"computers":0,"engines":0,"logistics":0}}}
+{"turn":7,"actor":"P1_Broker","label":"Put +1⚡ into logistics (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":19,"credits":1,"location":3,"power":{"weapons":1,"computers":1,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","label":"Put +1⚡ into logistics (3 → 4)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":19,"credits":1,"location":3,"power":{"weapons":1,"computers":1,"engines":0,"logistics":4}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Computational Node:c=2","after":{"fame":19,"credits":1,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":4}}}
+{"turn":7,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":19,"credits":3,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":3}}}
+{"turn":7,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":19,"credits":5,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":19,"credits":6,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":19,"credits":7,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":19,"credits":8,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","step":"buy:Temporal Jump","after":{"fame":21,"credits":0,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Temporal Jump","after":{"fame":21,"credits":0,"location":3,"power":{"weapons":1,"computers":3,"engines":0,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","label":"Put +1⚡ into logistics (2 → 3)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":21,"credits":1,"location":3,"power":{"weapons":1,"computers":3,"engines":1,"logistics":3}}}
+{"turn":7,"actor":"P1_Broker","label":"Put +1⚡ into logistics (4 → 5)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":21,"credits":1,"location":3,"power":{"weapons":1,"computers":3,"engines":1,"logistics":5}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Cargo Relay:w=1,e=1","after":{"fame":21,"credits":1,"location":3,"power":{"weapons":1,"computers":3,"engines":1,"logistics":6}}}
+{"turn":7,"actor":"P1_Broker","step":"complete","after":{"fame":24,"credits":1,"location":3,"power":{"weapons":1,"computers":1,"engines":1,"logistics":3}}}
+{"turn":7,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":24,"credits":3,"location":3,"power":{"weapons":1,"computers":1,"engines":1,"logistics":2}}}
+{"turn":7,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":24,"credits":5,"location":3,"power":{"weapons":1,"computers":1,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":24,"credits":6,"location":3,"power":{"weapons":1,"computers":1,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P1_Broker","step":"buy:Overdrive Governor","after":{"fame":24,"credits":2,"location":3,"power":{"weapons":1,"computers":1,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P1_Broker","step":"play:Overdrive Governor:c=2","after":{"fame":24,"credits":2,"location":3,"power":{"weapons":1,"computers":3,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P1_Broker","step":"buy:Discount Countermeasures","after":{"fame":24,"credits":0,"location":3,"power":{"weapons":1,"computers":3,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P1_Broker","step":"move:fwd","after":{"fame":24,"credits":0,"location":4,"power":{"weapons":1,"computers":3,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P1_Broker","step":"end","after":{"fame":24,"credits":0,"location":4,"power":{"weapons":1,"computers":3,"engines":1,"logistics":1}}}
+{"turn":7,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":18,"credits":4,"location":5,"power":{"weapons":1,"computers":1,"engines":0,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","label":"Put +1⚡ into engines (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":1,"logistics":0}},"note":null,"after":{"fame":18,"credits":4,"location":5,"power":{"weapons":1,"computers":1,"engines":1,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":18,"credits":5,"location":5,"power":{"weapons":1,"computers":1,"engines":1,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":18,"credits":6,"location":5,"power":{"weapons":1,"computers":1,"engines":1,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","step":"play:Supply Check","after":{"fame":18,"credits":7,"location":5,"power":{"weapons":1,"computers":1,"engines":1,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","step":"play:Cheap Battery:e=1","after":{"fame":18,"credits":7,"location":5,"power":{"weapons":1,"computers":1,"engines":2,"logistics":0}}}
+{"turn":7,"actor":"P2_Tycoon","step":"play:Cheap Battery:l=1","after":{"fame":18,"credits":7,"location":5,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":7,"actor":"P2_Tycoon","step":"buy:Trade Nexus","after":{"fame":20,"credits":0,"location":5,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":7,"actor":"P2_Tycoon","step":"reveal:1","after":{"fame":20,"credits":0,"location":5,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":8,"actor":"P2_Tycoon","step":"end","after":{"fame":20,"credits":0,"location":5,"power":{"weapons":1,"computers":1,"engines":2,"logistics":1}}}
+{"turn":8,"actor":"P1_Broker","label":"Put +1⚡ into computers (3 → 4)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":24,"credits":1,"location":4,"power":{"weapons":2,"computers":4,"engines":1,"logistics":1}}}
+{"turn":8,"actor":"P1_Broker","label":"Put +1⚡ into logistics (2 → 3)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":24,"credits":1,"location":4,"power":{"weapons":2,"computers":4,"engines":1,"logistics":3}}}
+{"turn":8,"actor":"P1_Broker","step":"play:Feedback Surge:c=1,l=1,w=1","after":{"fame":24,"credits":1,"location":4,"power":{"weapons":3,"computers":5,"engines":1,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","step":"play:Basic Engines","after":{"fame":24,"credits":1,"location":4,"power":{"weapons":3,"computers":5,"engines":3,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","label":"Put +2⚡ into logistics (3 → 5)","action":{"type":"RESOLVE_PENDING","choice":"logistics"},"note":null,"after":{"fame":27,"credits":1,"location":4,"power":{"weapons":3,"computers":2,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P1_Broker","step":"move:back","after":{"fame":27,"credits":1,"location":3,"power":{"weapons":3,"computers":2,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P1_Broker","step":"complete:logistics","after":{"fame":31,"credits":3,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":6}}}
+{"turn":8,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":31,"credits":5,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P1_Broker","step":"activate:logistics:0","after":{"fame":31,"credits":7,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":31,"credits":8,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","step":"play:Supply Check","after":{"fame":31,"credits":9,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","step":"buy:Salvage Network","after":{"fame":33,"credits":2,"location":3,"power":{"weapons":1,"computers":0,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","label":"Put +1⚡ into computers (0 → 1)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":33,"credits":5,"location":3,"power":{"weapons":1,"computers":1,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P1_Broker","label":"Put +1⚡ into logistics (4 → 5)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":33,"credits":2,"location":3,"power":{"weapons":1,"computers":1,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P1_Broker","step":"play:Weapons Core:w=2","after":{"fame":33,"credits":2,"location":3,"power":{"weapons":3,"computers":1,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P1_Broker","step":"end","after":{"fame":33,"credits":2,"location":3,"power":{"weapons":3,"computers":1,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P2_Tycoon","label":"Put +1⚡ into computers (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":1,"engines":0,"logistics":0}},"note":null,"after":{"fame":20,"credits":1,"location":5,"power":{"weapons":2,"computers":2,"engines":2,"logistics":1}}}
+{"turn":8,"actor":"P2_Tycoon","label":"Put +1⚡ into logistics (1 → 2)","action":{"type":"RESOLVE_PENDING","choice":{"weapons":0,"computers":0,"engines":0,"logistics":1}},"note":null,"after":{"fame":20,"credits":1,"location":5,"power":{"weapons":2,"computers":2,"engines":2,"logistics":2}}}
+{"turn":8,"actor":"P2_Tycoon","step":"play:Cargo Relay","after":{"fame":20,"credits":1,"location":5,"power":{"weapons":2,"computers":2,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P2_Tycoon","step":"play:Discount Countermeasures","after":{"fame":20,"credits":3,"location":5,"power":{"weapons":2,"computers":2,"engines":2,"logistics":4}}}
+{"turn":8,"actor":"P2_Tycoon","step":"play:Cheap Battery:l=1","after":{"fame":20,"credits":3,"location":5,"power":{"weapons":2,"computers":2,"engines":2,"logistics":5}}}
+{"turn":8,"actor":"P2_Tycoon","label":"Put +3⚡ into logistics (2 → 5)","action":{"type":"RESOLVE_PENDING","choice":"logistics"},"note":null,"after":{"fame":25,"credits":7,"location":5,"power":{"weapons":1,"computers":0,"engines":0,"logistics":5}}}
+{"turn":8,"actor":"P2_Tycoon","step":"buy:Echo Engine","after":{"fame":27,"credits":0,"location":5,"power":{"weapons":1,"computers":0,"engines":0,"logistics":5}}}
+{"turn":9,"actor":"P2_Tycoon","step":"end","after":{"fame":27,"credits":0,"location":5,"power":{"weapons":1,"computers":0,"engines":0,"logistics":5}}}

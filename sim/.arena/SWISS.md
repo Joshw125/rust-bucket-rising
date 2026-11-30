@@ -105,13 +105,73 @@ Broker 1-4 · Scrapper 1-5
 Swiss-only: 2-0 Wanderer, Ranger, Pirate · 1-1 Strategist, Engineer, Technologist,
 Veteran, Daredevil, Scrapper · 0-2 Navigator, Broker, Tycoon
 
-## Round 3 (planned; 2-0s meet, Pirate pairs down, no repeats, P1 to the worse record)
+## Round 3 (2-0s meet, Pirate pairs down, no repeats, P1 to the worse record)
+
+| Game | P1 | P2 | Result |
+|---|---|---|---|
+| swiss3-g1 | Ranger | Wanderer | **Wanderer 25 – Ranger 24** (the 2-0 title bout; Ranger stole two reveals and led on sweeps, Wanderer banked power-refund missions through its stall and closed exact-25 from 20 on the last seat) |
+| swiss3-g2 | Engineer | Pirate | **Pirate 26 – Engineer 9** (0 missions vs 10; Engineer led 20-12 raw on racing, then a NINE-give final burst [+14] plus -11 end-game hazards buried it; running away failed — chase costs 1 Engines) |
+| swiss3-g3 | Strategist | Technologist | **Technologist 32 – Strategist 26** (Strategist crossed at 26; Technologist answered with a +10 reply turn — Asteroid Siege laundering its Artifact, a 7-cost buy, and an exact-fit Hazard Bounty enabled by its reallocate; 3 miss-to-completion conversions counted for the captain) |
+| swiss3-g4 | Scrapper | Veteran | **Veteran 29 – Scrapper 27** (Scrapper crossed at 27 with zero kit triggers all game — NO trash outlet appeared in any revealed stack; Veteran swung +9 on the reply turn via Fleet Arbitration + Deep Void Courier) |
+| swiss3-g5 | Daredevil | Navigator | **Daredevil 32 – Navigator 21** (Daredevil's second kit-less win: 4⚡/turn install income, three mission snipes, and a deliberate hold-at-23 before a +10 cross; Navigator's hazard pass-back gave Daredevil its only trigger chance all game — undrawn) |
+| swiss3-g6 | Broker | Tycoon | **Broker 31 – Tycoon 27** (cellar-dweller final: Broker's trophy+double-activate = 4 credits/turn into Refit Contract [buy-to-hand] + Market Insider [buy-anywhere] + TEMPORAL JUMP double turn; Tycoon played its best game — bank-smoothed 7-cost buys every turn — and still lost by tempo) |
+
+## Round 3 results & findings
+
+Winners: Wanderer, Pirate, Technologist, Veteran, Daredevil, Broker. **Seats: P1 2 – P2 4**
+(three-round total: P1 7 – P2 11). The reply-turn/closer dynamic now has enough data to state
+precisely:
+
+- **Close games have gone to the closer seat 7 of 8 times** (g1/g3/g4 this round). Reply
+  turns swung +9, +10 and +10 — a trailing last-seat player with one setup turn reliably
+  outscores a 4-7 fame gap, because they know the exact target and lose nothing to caution.
+- **The one exception shows the counter**: the Broker (g6) deliberately refused to stall at
+  24, built a 13-point cross, and survived the Tycoon's loaded +7 reply. "Cross with margin
+  or don't cross" is the correct P1 endgame, and reasoning players now find it.
+- **Design read**: the finish-the-round rule is fine, but reply turns being worth ~10 means
+  the trigger player needs roughly a 10-fame buffer — which stretches games and rewards
+  stalling at 24. Candidate tweaks if pacing feels off: end-game bonus for triggering
+  (e.g. +2 fame), or hidden-until-end fame sources.
+- **Wanderer won Swiss 3-0** (25-24 here): the front-loaded burst converts into mid-game
+  power-refund chains well enough to survive its stall. Still the top captain-nerf candidate
+  (+1⚡ reveal bonus), but this game was its closest — reveal-stealing by a fast P1 works.
+- **Pirate 3-0, and the burst now beats RACING too**: the Engineer's 20-12 raw lead became
+  9 fame after -11 hazards. Both "counters" (blocking: g3 R2; racing+running: this game)
+  have now lost. Only margin-crossing before the burst matures is unproven. The 6⚡ cap
+  doesn't bind (interleaved plays); blockers cost cards and don't scale. This is now a
+  2p balance problem by the data, "by design" or not.
+- **Daredevil 2-1 with ZERO career kit triggers**: both wins are pure velocity. The kit
+  question is settled — it needs a self-activating hook; both seat-brains across three
+  games converged on "pull/clear hazards from deck or discard profitably".
+- **Scrapper's outlet drought**: no trash outlet appeared in ANY revealed stack across two
+  of its games. Its kit is market-dependent in a way no other captain's is. Candidate fix:
+  a starting trash outlet (replace one Supply Check?) or cheaper innate trash (2⚡?).
+- **Broker's ceiling discovered**: trophy double-activate (4 credits/turn) + Refit Contract
+  + Market Insider + Temporal Jump = buy-anything-play-it-now. Temporal Jump has now decided
+  a FOURTH game — post-nerf (3-card hand) it's still the strongest card in the pool.
+  Market Insider (remote buying) joins Remote Ops on the watch list.
+- Engine/driver notes: Scrap Furnace played with no trash target burns for nothing
+  ("Nothing to trash" — should the play be refused or prompt-gated?); gear completions
+  still auto-resolve into occupied same-system slots silently (cost two brains their
+  reallocate/income gear); Cargo Relay's every-turn-start power prompt is the #1 UX
+  complaint across all 12 brains this round.
+
+## Standings after round 3 (cumulative reasoning record, all 31 games)
+
+Wanderer 4-3 · Technologist 4-4 · Ranger 3-4 · Veteran 3-4 · Pirate 3-3 ·
+Engineer 3-7 · Strategist 2-4 · Daredevil 2-3 · Navigator 2-6 · Broker 2-4 ·
+Tycoon 2-8 · Scrapper 1-6
+
+Swiss-only: 3-0 Wanderer, Pirate · 2-1 Ranger, Technologist, Veteran, Daredevil ·
+1-2 Engineer, Strategist, Scrapper, Broker · 0-3 Navigator, Tycoon
+
+## Round 4 (planned; the title bout + record-matched pairs, no repeats, P1 to the worse record)
 
 | Game | P1 | P2 |
 |---|---|---|
-| swiss3-g1 | Ranger | Wanderer |
-| swiss3-g2 | Engineer | Pirate |
-| swiss3-g3 | Strategist | Technologist |
-| swiss3-g4 | Scrapper | Veteran |
-| swiss3-g5 | Daredevil | Navigator |
-| swiss3-g6 | Broker | Tycoon |
+| swiss4-g1 | Pirate | Wanderer |
+| swiss4-g2 | Veteran | Ranger |
+| swiss4-g3 | Daredevil | Technologist |
+| swiss4-g4 | Engineer | Strategist |
+| swiss4-g5 | Scrapper | Broker |
+| swiss4-g6 | Tycoon | Navigator |
