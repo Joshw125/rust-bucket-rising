@@ -165,13 +165,87 @@ Tycoon 2-8 · Scrapper 1-6
 Swiss-only: 3-0 Wanderer, Pirate · 2-1 Ranger, Technologist, Veteran, Daredevil ·
 1-2 Engineer, Strategist, Scrapper, Broker · 0-3 Navigator, Tycoon
 
-## Round 4 (planned; the title bout + record-matched pairs, no repeats, P1 to the worse record)
+## Round 4 (final round: the title bout + record-matched pairs, no repeats, P1 to the worse record)
 
-| Game | P1 | P2 |
-|---|---|---|
-| swiss4-g1 | Pirate | Wanderer |
-| swiss4-g2 | Veteran | Ranger |
-| swiss4-g3 | Daredevil | Technologist |
-| swiss4-g4 | Engineer | Strategist |
-| swiss4-g5 | Scrapper | Broker |
-| swiss4-g6 | Tycoon | Navigator |
+| Game | P1 | P2 | Result |
+|---|---|---|---|
+| swiss4-g1 | Pirate | Wanderer | **Wanderer 26 – Pirate 4** (title fight, 5 turns. The Pirate's T1 double-give [+4] was its ONLY score: the Wanderer installed Discount Countermeasures turn 1, then simply outran it — 6 missions, reveal bonuses on L2/L4/L5/L6, Arms Deal + Asteroid Siege refunds, cleared both hazards. The Pirate never got a hazard into HAND, so the 3⚡ ranged give never came online; the 2⚡ give needs co-location and the runner never stopped) |
+| swiss4-g2 | Veteran | Ranger | **Veteran 32 – Ranger 19** (margin-crossing is now standard play: the Veteran refused a bare cross at 23, then went Arms Deal → give → Raider Ambush for +9 and crossed at 32. The Ranger's reply was worth only +5 — margin kills the closer edge. Forbidden Artifact laundered via Quantum gear overwrite, again) |
+| swiss4-g3 | Daredevil | Technologist | **Technologist 25 – Daredevil 20** (velocity mirror: even install economies until the Technologist broke mid-space first off banked Engines, +9 on turn 6 [Broker Uprising + Smuggler + purchase fame]. Crossed as last seat → instant end, no reply. The Daredevil's late hazard give clawed 26→25. Reallocate converted stranded power again; the Navigator-style loss repeated on the other side) |
+| swiss4-g4 | Engineer | Strategist | **Engineer 26 – Strategist 26, Engineer on the hazard tiebreak** (the campaign's first tiebreak game. Engineer chained +7/+7/+7 turns off install income and crossed at 27 [eff 26 with a hazard]. The Strategist's reply hit +9 — exactly the historical number — but its kept Forbidden Artifact -2 left it at 26 effective, and the FIRST tiebreak is most hazards HELD: Engineer 1, Strategist 0. Holding the hazard it was given won the Engineer the game) |
+| swiss4-g5 | Scrapper | Broker | **Broker 23 – Scrapper 18** (the Scrapper's kit FINALLY fired — Cargo Jettison appeared, trash passive + Merchant Escort trophy minted ~5cr/turn — and it still lost: the Broker's buy-trophy economy chained 3 completions on turn 4 and crossed at 25 raw as the closer [kept Artifact -2 → 23]. Both players sniped the other's announced mission; the Merchant Escort trophy steal was the game's pivot. The Broker never used its double-activate)|
+| swiss4-g6 | Tycoon | Navigator | **Navigator 22 – Tycoon 13** (the basement bout: Navigator's first Swiss win — free-move mission chaining at ~5 fame/turn, trophy +1⚡ per buy keeping power flowing. The Tycoon's bank never mattered: T2 stacks top out at 4cr, so purchase fame lives in T3/L5 which it never reached. Tycoon finishes 0-4) |
+
+## Round 4 results & findings
+
+Winners: Wanderer, Veteran, Technologist, Engineer, Broker, Navigator. **Seats: P1 2 – P2 4**
+(campaign total: P1 9 – P2 15).
+
+- **WANDERER WINS THE SWISS 4-0.** The title fight wasn't close: run + one block/turn +
+  reveal-fueled tempo beat the Pirate 26-4. Still the top nerf candidate (+1⚡ reveal, not +2) —
+  it won the campaign on exactly that engine.
+- **The Pirate counter finally exists, and it's "be faster"**: R2-R3 counters (blocking,
+  trash-monetizing, racing-without-blocking) all lost, but Wanderer's combination — turn-1
+  Countermeasures install + genuine speed + never co-locating — held the Pirate to 4 fame.
+  Key mechanical reason: the Pirate needs hazards IN HAND for ranged 3⚡ gives, and it only
+  gets them from opponents or bad draws. No one gave it any. Pirate's 2p identity is binary:
+  oppressive vs anyone slower, helpless vs the one captain that outruns it.
+- **Margin-crossing is now the default P1 endgame** (Veteran 32, Engineer 27): both P1 wins
+  this round crossed with buffer. The reply turn hit +5 and +9 — the ~10-fame reply is real
+  but margin neutralizes it. The stall-at-24 pathology never appeared this round.
+- **The tiebreak decided a game for the first time** — and it REWARDS holding hazards (most
+  hazards held wins). The Engineer won BECAUSE it didn't clear the hazard the Strategist gave
+  it. Flag for design: is "most hazards held" the intended first tiebreak? It reads as a
+  bravery bonus but plays as "the player who was attacked wins ties", which at least
+  compensates the victim — but it made clearing strictly wrong in the endgame.
+- **Forbidden Artifact, final tally for the round**: present in 4 of 6 games; laundered twice
+  (both by margin-crossers), kept three times — costing the Strategist the title-game tiebreak
+  outright and shaving both closers' winning margins. The laundering rule call is now urgent:
+  half the field treats the -2 as fake, half pays it at the worst moment.
+- **Scrapper verdict amended**: with an outlet actually on the board its economy is real
+  (~5cr/turn off 2⚡) — the kit isn't weak, it's availability-gated. The innate-outlet fix
+  (starting trash card or cheaper innate trash) stands as the cleanest repair.
+- **Tycoon is the confirmed weakest captain** (0-4 Swiss, 2-9 campaign): the 3-credit bank
+  can't bridge T2's 4cr price ceiling to the 5+/7+ purchase-fame thresholds without market
+  access the tempo captains deny. It needs either a bigger bank or bank-to-fame conversion.
+- Driver/engine notes (new this round): the Logistics 3⚡ trash auto-picked its target with
+  no prompt (Scrapper g5); a mid-turn view showed credits 0 immediately after a mission
+  completion yet a later buy succeeded (display-only, g3); `--alloc` splits are ignored on
+  single-system "+N⚡" rewards (all-or-nothing by design, but the CLI accepts the flag
+  silently); gear slot behavior is inconsistent — some gears prompt for a slot, others
+  auto-place (Forbidden Artifact auto-placed, g2). The pending-prompt-pauses-batch friction
+  remains the #1 UX complaint across all 12 brains for the third straight round.
+
+## FINAL STANDINGS — Swiss campaign (24 games)
+
+| Rank | Captain | Swiss | Note |
+|---|---|---|---|
+| 1 | **Wanderer** | **4-0** | Champion. Beat Technologist, Strategist, Ranger, Pirate |
+| 2 | Veteran | 3-1 | Beat Broker, Scrapper, Ranger; lost R1 to Engineer |
+| 3 | Technologist | 3-1 | Beat Navigator, Strategist, Daredevil; lost R1 to Wanderer |
+| 4 | Pirate | 3-1 | 3 oppression wins; shut out 26-4 by the one faster captain |
+| 5 | Engineer | 2-2 | Both wins by margin-cross; tiebreak survivor |
+| 6 | Ranger | 2-2 | Two fast-sweep wins; lost both title-adjacent games |
+| 7 | Daredevil | 2-2 | Two kit-less velocity wins; needs the self-activating hook |
+| 8 | Broker | 2-2 | Both wins pure tempo; double-activate used in ONE of four games |
+| 9 | Strategist | 1-3 | Lost a 26-26 tiebreak; closer-seat steal was its only win |
+| 10 | Navigator | 1-3 | First win in the basement bout; converter-less stranding confirmed |
+| 11 | Scrapper | 1-3 | Kit is market-availability-gated, not weak |
+| 12 | Tycoon | 0-4 | Wooden spoon; bank never decisive in any game |
+
+## Cumulative reasoning record (all 37 archived games)
+
+Wanderer 5-3 · Technologist 5-4 · Veteran 4-4 · Engineer 4-7 · Ranger 3-5 ·
+Pirate 3-4 · Broker 3-4 · Navigator 3-6 · Strategist 2-5 · Daredevil 2-4 ·
+Tycoon 2-9 · Scrapper 1-7
+
+**The campaign is complete.** Headline design items, in priority order:
+1. Wanderer reveal bonus +2⚡ → +1⚡ (4-0 champion on that engine)
+2. Forbidden Artifact laundering rule call (decided/shaved 4+ games across the campaign)
+3. Temporal Jump second nerf (cost 9-10 or can't-play-turn-bought; 4 decided games)
+4. Tycoon buff (bank size or bank-to-fame conversion; 0-4)
+5. Daredevil self-activating hazard hook (4 wins across campaign, ~zero kit triggers)
+6. Scrapper innate trash outlet (availability-gated kit)
+7. Tiebreak review: "most hazards held" made clearing wrong in the endgame
+8. Pirate: no change forced — the speed counter exists, but 2p oppression vs slow captains
+   is confirmed; per-turn give-fame cap remains the lever if it warps casual play
