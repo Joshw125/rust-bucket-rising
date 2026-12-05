@@ -19,6 +19,7 @@ import type {
   MissionPools,
   ActionCard,
   HazardCard,
+  PendingAction,
 } from '../types/index.js';
 
 import {
@@ -1876,16 +1877,10 @@ export class GameEngine {
     // Hazard to all players (Chain Reaction, Detonator Relay)
     if (effectData.hazardAll) {
       const targets = this.state.players.filter(p => p.id !== player.id);
-      let hazardsGiven = 0;
+      // The per-hazard ⚡ rider rides each give, so it still pays out correctly
+      // when some defenders' block decisions resolve later (blockHazard pending).
       for (const target of targets) {
-        if (this.giveHazard(player, target)) {
-          hazardsGiven++;
-        }
-      }
-      // Power per hazard bonus (Chain Reaction)
-      if (effectData.powerPerHazard && hazardsGiven > 0) {
-        const bonus = effectData.powerPerHazard * hazardsGiven;
-        this.grantChoicePower(player,bonus, `(${hazardsGiven} hazards given)`);
+        this.giveHazard(player, target, { onGivePower: effectData.powerPerHazard });
       }
     }
 
@@ -2278,42 +2273,105 @@ export class GameEngine {
   // ─────────────────────────────────────────────────────────────────────────
 
   /**
-   * v4: Discount Countermeasures install — reaction: discard a card to BLOCK
-   * an incoming hazard, then +1 card and +1⚡. Auto-resolved: blocks whenever
-   * the receiver has it installed and holds a non-hazard card (discards the
-   * cheapest card). Returns true if the hazard was blocked.
+   * v4: Discount Countermeasures install — reaction: discard a card to BLOCK an
+   * incoming hazard. Dec 2026: the DEFENDER decides (which card to pitch, or to
+   * decline and take the hazard), via a `blockHazard` pending — matching the
+   * physical game. AI defenders keep the old auto-resolution (block with the
+   * cheapest card) so simulations stay decision-free.
    */
-  private tryBlockHazard(toPlayer: Player): boolean {
+
+  /** An available blocker install on the defender, or null. */
+  private findBlocker(toPlayer: Player): { install: ActionCard & { instanceId: string }; reaction: { discardCost: number; draw?: number; powerChoice?: number; oncePerTurn?: boolean } } | null {
     for (const sys of SYSTEMS) {
       const install = toPlayer.installations[sys];
       if (!install || install.type !== 'action') continue;
-      const reaction = (install as ActionCard & { instanceId: string }).installData?.reactionBlockHazard;
+      const inst = install as ActionCard & { instanceId: string };
+      const reaction = inst.installData?.reactionBlockHazard;
       if (!reaction) continue;
-
       // Nov 2026: the block is once per turn (resets at every turn start)
-      if (reaction.oncePerTurn && toPlayer.usedInstallAbilities[(install as ActionCard & { instanceId: string }).instanceId]) continue;
-
-      const discardable = toPlayer.hand
-        .filter(c => c.type !== 'hazard')
-        .sort((a, b) => ((a as ActionCard).cost ?? 0) - ((b as ActionCard).cost ?? 0));
+      if (reaction.oncePerTurn && toPlayer.usedInstallAbilities[inst.instanceId]) continue;
+      const discardable = toPlayer.hand.filter(c => c.type !== 'hazard');
       if (discardable.length < reaction.discardCost) continue;
-
-      for (let i = 0; i < reaction.discardCost; i++) {
-        this.discardCard(toPlayer, discardable[i].instanceId);
-        this.log(`${toPlayer.name} discards ${discardable[i].title} — ${install.title} blocks the hazard!`, 'action');
-      }
-      if (reaction.draw) {
-        this.drawCards(toPlayer, reaction.draw);
-      }
-      if (reaction.powerChoice) {
-        this.gainChoicePower(toPlayer, reaction.powerChoice, `${install.title} reaction`);
-      }
-      if (reaction.oncePerTurn) {
-        toPlayer.usedInstallAbilities[(install as ActionCard & { instanceId: string }).instanceId] = 1;
-      }
-      return true;
+      return { install: inst, reaction };
     }
-    return false;
+    return null;
+  }
+
+  /** Pay a block: discard the chosen cards (cheapest fill-in), bonuses, mark used. */
+  private executeBlock(
+    toPlayer: Player,
+    blocker: NonNullable<ReturnType<GameEngine['findBlocker']>>,
+    discardIds?: string[],
+  ): void {
+    const { install, reaction } = blocker;
+    const chosen: CardInstance[] = (discardIds ?? [])
+      .map(id => toPlayer.hand.find(c => c.instanceId === id && c.type !== 'hazard'))
+      .filter((c): c is CardInstance => !!c)
+      .slice(0, reaction.discardCost);
+    const fill = toPlayer.hand
+      .filter(c => c.type !== 'hazard' && !chosen.includes(c))
+      .sort((a, b) => ((a as ActionCard).cost ?? 0) - ((b as ActionCard).cost ?? 0));
+    const toDiscard = [...chosen, ...fill].slice(0, reaction.discardCost);
+    for (const c of toDiscard) {
+      this.discardCard(toPlayer, c.instanceId);
+      this.log(`${toPlayer.name} discards ${c.title} — ${install.title} blocks the hazard!`, 'action');
+    }
+    if (reaction.draw) this.drawCards(toPlayer, reaction.draw);
+    if (reaction.powerChoice) this.gainChoicePower(toPlayer, reaction.powerChoice, `${install.title} reaction`);
+    if (reaction.oncePerTurn) toPlayer.usedInstallAbilities[install.instanceId] = 1;
+  }
+
+  /**
+   * Set a follow-up pending, tucking it under an in-flight blockHazard decision
+   * (at the end of its resume chain) instead of overwriting it.
+   */
+  private setOrSuspendPending(p: PendingAction): void {
+    let cur = this.state.pendingAction;
+    if (!cur || cur.type !== 'blockHazard') { this.state.pendingAction = p; return; }
+    while (cur.data?.resumePending) cur = cur.data.resumePending;
+    (cur.data ??= {}).resumePending = p;
+  }
+
+  /**
+   * Offer the block decision for an incoming hazard. Returns 'blocked' (AI
+   * auto-blocked), 'pending' (human defender must decide), or 'none'.
+   */
+  private offerBlock(
+    fromPlayer: Player,
+    toPlayer: Player,
+    give: { giveSource: 'deck' | 'hand' | 'passOnClear'; hazardInstanceId?: string; hazardTitle?: string; card?: CardInstance; onGivePower?: number },
+  ): 'blocked' | 'pending' | 'none' {
+    const blocker = this.findBlocker(toPlayer);
+    if (!blocker) return 'none';
+    if (toPlayer.isAI) {
+      this.executeBlock(toPlayer, blocker);
+      return 'blocked';
+    }
+    this.setOrSuspendPending({
+      type: 'blockHazard',
+      playerId: toPlayer.id,
+      data: {
+        cardTitle: blocker.install.title,
+        originPlayerId: fromPlayer.id,
+        ...give,
+      },
+    });
+    this.log(`${toPlayer.name} may block the incoming hazard with ${blocker.install.title}`, 'hazard');
+    return 'pending';
+  }
+
+  /** The unconditional deck give (after any block decision has been declined/skipped). */
+  private performGiveFromDeck(fromPlayer: Player, toPlayer: Player, onGivePower?: number): boolean {
+    if (this.state.hazardDeck.length === 0) return false;
+    const hazard = this.state.hazardDeck.pop()!;
+    toPlayer.discard.push(hazard);
+    toPlayer.hazardsInDeck++;
+    fromPlayer.hazardsGivenThisTurn++;
+    this.stats?.onHazardGiven(fromPlayer.id, toPlayer.id);
+    this.log(`${fromPlayer.name} gave ${toPlayer.name} a hazard: ${hazard.title}`, 'hazard');
+    this.fireGiveHazardTriggers(fromPlayer, toPlayer);
+    if (onGivePower) this.grantChoicePower(fromPlayer, onGivePower, 'hazard given');
+    return true;
   }
 
   /** Everything that fires when a hazard is successfully given (any source). */
@@ -2348,24 +2406,17 @@ export class GameEngine {
     }
   }
 
-  giveHazard(fromPlayer: Player, toPlayer: Player): boolean {
+  /**
+   * Give a hazard from the deck. Returns true only when it was actually given —
+   * false when the deck is empty, an AI defender auto-blocked, or a human
+   * defender's blockHazard pending was queued (the give then completes, or not,
+   * when THEY resolve it; onGivePower riders carry through the pending).
+   */
+  giveHazard(fromPlayer: Player, toPlayer: Player, opts?: { onGivePower?: number }): boolean {
     if (this.state.hazardDeck.length === 0) return false;
-
-    if (this.tryBlockHazard(toPlayer)) {
-      return false; // hazard blocked — stays in the deck
-    }
-
-    const hazard = this.state.hazardDeck.pop()!;
-    toPlayer.discard.push(hazard);
-    toPlayer.hazardsInDeck++;
-    fromPlayer.hazardsGivenThisTurn++;
-
-    this.stats?.onHazardGiven(fromPlayer.id, toPlayer.id);
-    this.log(`${fromPlayer.name} gave ${toPlayer.name} a hazard: ${hazard.title}`, 'hazard');
-
-    this.fireGiveHazardTriggers(fromPlayer, toPlayer);
-
-    return true;
+    const offered = this.offerBlock(fromPlayer, toPlayer, { giveSource: 'deck', onGivePower: opts?.onGivePower });
+    if (offered !== 'none') return false;
+    return this.performGiveFromDeck(fromPlayer, toPlayer, opts?.onGivePower);
   }
 
   /**
@@ -2380,10 +2431,31 @@ export class GameEngine {
       : fromPlayer.hand.findIndex(c => c.type === 'hazard');
     if (idx < 0) return false;
 
-    if (this.tryBlockHazard(toPlayer)) {
-      return false; // blocked — the hazard stays in the giver's hand
-    }
+    const incoming = fromPlayer.hand[idx];
+    const offered = this.offerBlock(fromPlayer, toPlayer, {
+      giveSource: 'hand',
+      hazardInstanceId: incoming.instanceId,
+      hazardTitle: incoming.title, // a hand pass is a known card — the defender sees it
+    });
+    if (offered !== 'none') return false; // blocked (AI) or awaiting the defender's decision
 
+    return this.performPassFromHand(fromPlayer, toPlayer, incoming.instanceId);
+  }
+
+  /** The unconditional pass of a just-cleared hazard card (after any block decision). */
+  private performPassOnClear(fromPlayer: Player, toPlayer: Player, passed: CardInstance): void {
+    toPlayer.discard.push(passed);
+    toPlayer.hazardsInDeck++;
+    fromPlayer.hazardsGivenThisTurn++;
+    this.stats?.onHazardGiven(fromPlayer.id, toPlayer.id);
+    this.log(`${fromPlayer.name} passes the cleared ${passed.title} to ${toPlayer.name}`, 'hazard');
+    this.fireGiveHazardTriggers(fromPlayer, toPlayer);
+  }
+
+  /** The unconditional hand pass (after any block decision has been declined/skipped). */
+  private performPassFromHand(fromPlayer: Player, toPlayer: Player, hazardInstanceId: string): boolean {
+    const idx = fromPlayer.hand.findIndex(c => c.instanceId === hazardInstanceId && c.type === 'hazard');
+    if (idx < 0) return false;
     const [hazard] = fromPlayer.hand.splice(idx, 1);
     fromPlayer.hazardsInDeck = Math.max(0, fromPlayer.hazardsInDeck - 1);
     toPlayer.discard.push(hazard);
@@ -3902,16 +3974,17 @@ export class GameEngine {
                 this.state.hazardDeck.unshift(passed);
                 break;
               }
-              if (this.tryBlockHazard(target)) {
-                this.state.hazardDeck.unshift(passed); // blocked — back to the deck
+              const offered = this.offerBlock(player, target, {
+                giveSource: 'passOnClear',
+                card: passed,
+                hazardTitle: passed.title,
+              });
+              if (offered === 'blocked') {
+                this.state.hazardDeck.unshift(passed); // AI auto-blocked — back to the deck
                 break;
               }
-              target.discard.push(passed);
-              target.hazardsInDeck++;
-              player.hazardsGivenThisTurn++;
-              this.stats?.onHazardGiven(player.id, target.id);
-              this.log(`${player.name} passes the cleared ${passed.title} to ${target.name}`, 'hazard');
-              this.fireGiveHazardTriggers(player, target);
+              if (offered === 'pending') return true; // defender decides; card travels in the pending
+              this.performPassOnClear(player, target, passed);
               break;
             }
 
@@ -3936,9 +4009,10 @@ export class GameEngine {
               }
             }
 
-            // Chain moveOther after giveHazard (Mag-Leash) — only the hazard recipient
+            // Chain moveOther after giveHazard (Mag-Leash) — only the hazard recipient.
+            // Suspends under the defender's block decision when one is in flight.
             if (pending.data?.moveOther) {
-              this.state.pendingAction = {
+              this.setOrSuspendPending({
                 type: 'moveOtherPlayer',
                 playerId: player.id,
                 data: {
@@ -3946,9 +4020,10 @@ export class GameEngine {
                   amount: pending.data.moveOther,
                   targetPlayerIds: [target.id],
                 },
-              };
+              });
               return true;
             }
+            if (this.state.pendingAction?.type === 'blockHazard') return true; // defender decides
           }
         } else {
           this.log(`${player.name} cancelled the ability`, 'info');
@@ -4490,17 +4565,18 @@ export class GameEngine {
 
         const target = this.getPlayer(targetId);
         if (target && target.id !== player.id) {
-          const given = this.giveHazard(player, target);
-          if (given && pending.data?.powerPerHazard) {
-            this.grantChoicePower(player,pending.data.powerPerHazard, pending.data.cardTitle ?? 'Chain Reaction');
-          }
+          // The per-hazard ⚡ rider travels with the give: it is granted only if
+          // the give completes (a blocked give refunds nothing — ruled in play).
+          this.giveHazard(player, target, { onGivePower: pending.data?.powerPerHazard });
           const remaining = (pending.data?.remaining ?? 1) - 1;
           const newTargeted = [...already, targetId];
           const stillValid = this.state.players.filter(
             p => p.id !== player.id && !newTargeted.includes(p.id)
           );
           if (remaining > 0 && stillValid.length > 0 && this.state.hazardDeck.length > 0) {
-            this.state.pendingAction = {
+            // If the defender's block decision is in flight, the chain's next
+            // prompt waits underneath it (resumePending) instead of overwriting.
+            this.setOrSuspendPending({
               type: 'giveHazardUpTo',
               playerId: player.id,
               data: {
@@ -4509,9 +4585,10 @@ export class GameEngine {
                 alreadyTargeted: newTargeted,
                 targetPlayerIds: stillValid.map(p => p.id),
               },
-            };
+            });
             return true;
           }
+          if (this.state.pendingAction?.type === 'blockHazard') return true; // defender decides
         }
         break;
       }
@@ -4610,9 +4687,45 @@ export class GameEngine {
         this.continueInitialPhase();
         return true;
       }
+
+      case 'blockHazard': {
+        // The DEFENDER (pending.playerId) decides: choice = hand card instanceId
+        // to discard & block, or null to decline and take the hazard.
+        const d = pending.data ?? {};
+        const from = this.getPlayer(d.originPlayerId ?? -1);
+        const discardId = typeof choice === 'string' ? choice : null;
+        const blocker = this.findBlocker(player);
+
+        if (discardId && blocker) {
+          this.executeBlock(player, blocker, [discardId]);
+          // Where the dodged hazard ends up mirrors the pre-pending behavior:
+          // deck gives never left the deck; hand passes stay in the giver's hand;
+          // a cleared-and-passed card goes back on top of the hazard deck.
+          if (d.giveSource === 'passOnClear' && d.card) this.state.hazardDeck.unshift(d.card);
+        } else if (from) {
+          if (discardId && !blocker) this.log(`${player.name} can no longer block — the hazard lands`, 'info');
+          if (d.giveSource === 'hand' && d.hazardInstanceId) {
+            this.performPassFromHand(from, player, d.hazardInstanceId);
+          } else if (d.giveSource === 'passOnClear' && d.card) {
+            this.performPassOnClear(from, player, d.card);
+          } else {
+            this.performGiveFromDeck(from, player, d.onGivePower);
+          }
+        }
+
+        // Restore whatever was suspended under this decision (another block,
+        // a Chain Reaction prompt, a Mag-Leash move...).
+        if (d.resumePending) {
+          this.state.pendingAction = d.resumePending;
+          return true;
+        }
+        break;
+      }
     }
 
-    this.state.pendingAction = null;
+    // A resolver may have replaced the pending with a new one it queued (e.g. a
+    // give inside it put the DEFENDER's blockHazard up) — only clear our own.
+    if (this.state.pendingAction === pending) this.state.pendingAction = null;
     return true;
   }
 

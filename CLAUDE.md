@@ -169,6 +169,7 @@ how the printed cards differ:
 |---|---|---|---|
 | Discount Countermeasures: block is once per turn, no +1 card/+1⚡ refund | ✅ | ✅ (v4 Core Action Cards H6) | ❌ old text (unlimited + refund) |
 | All "+N⚡ (your choice)" grants prompt the acting player | ✅ | n/a (app parity fix — physical always had the choice) | ✅ already the physical rule |
+| Countermeasures block is the DEFENDER's choice (pick the discard, or decline and take the hazard) | ✅ (Dec 2026) | n/a (app parity fix — physical always had the choice) | ✅ already the physical rule |
 | Temporal Jump: the extra turn starts with a 3-card hand (was full 5) | ✅ | ✅ (v4 Tier 3 Market Cards G7) | ❌ old text (full extra turn) |
 
 ## Workflow

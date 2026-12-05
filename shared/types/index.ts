@@ -560,7 +560,8 @@ export interface PendingAction {
     | 'chooseDiscardPile'    // Echo Engine v4: choice = playerId whose discard top to copy
     | 'giveHazardUpTo'       // Chain Reaction: choice = playerId or null to stop (data.remaining tracks count)
     | 'buyDestination'       // Express Lane: choice = 'deck' | 'discard' (or 'hand' when Refit Contract installed)
-    | 'clearOwnHazardFree';  // Salvage Rig play: choice = hazardInstanceId or null
+    | 'clearOwnHazardFree'   // Salvage Rig play: choice = hazardInstanceId or null
+    | 'blockHazard';         // Discount Countermeasures reaction (DEFENDER decides): choice = hand card instanceId to discard & block, or null to take the hazard
   playerId: number;
   data?: {
     amount?: number;
@@ -595,6 +596,13 @@ export interface PendingAction {
     powerPerHazard?: number; // giveHazardUpTo: ⚡ gained per hazard given
     boughtCard?: CardInstance; // buyDestination: the card awaiting placement
     destinations?: Array<'deck' | 'discard' | 'hand'>; // buyDestination: legal placements
+
+    // blockHazard fields (Discount Countermeasures reaction)
+    giveSource?: 'deck' | 'hand' | 'passOnClear'; // where the incoming hazard comes from / returns to
+    hazardInstanceId?: string; // giveSource 'hand': the hazard still sitting in the GIVER's hand
+    hazardTitle?: string; // display: known for hand/passOnClear gives, undefined for face-down deck gives
+    onGivePower?: number; // attacker's per-hazard rider (Chain Reaction) — granted only if the give completes
+    resumePending?: PendingAction; // pending suspended under this decision; restored after it resolves
   };
 }
 

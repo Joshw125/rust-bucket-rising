@@ -52,7 +52,9 @@
  * Pending decisions (menu enumerates all choices; `do` auto-resolves with defaults):
  *   reallocatePower · chooseDiscardPile · giveHazardUpTo · buyDestination ·
  *   clearOwnHazardFree · installChoice · draw3keep1 (Strategist keeps 2) ·
- *   forceDiscard (incl. hazard clear-cost payment)
+ *   forceDiscard (incl. hazard clear-cost payment) ·
+ *   blockHazard (Countermeasures reaction — ALWAYS halts: the DEFENDER's brain
+ *   answers via view/act, choosing which card to pitch or declining the block)
  */
 
 import * as fs from 'fs';
@@ -456,7 +458,7 @@ function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
       const amt = d.powerAmount ?? 1;
       for (const s of SYSTEMS) {
         const label = d.rewardType === 'gear' && !amt
-          ? `Install the gear in your ${s} slot${(player.gear as any)?.[s] ? ' (replaces current gear)' : ''}`
+          ? `Install the gear in your ${s} slot${player.gearInstallations?.[s] ? ' (replaces current gear)' : ''}`
           : `Put +${amt}⚡ into ${s} (${player.currentPower[s]} → ${Math.min(player.maxPower[s], player.currentPower[s] + amt)})`;
         moves.push(rp(s, label));
       }
@@ -661,6 +663,18 @@ function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
         moves.push(rp(c.instanceId, `Clear ${c.title} for FREE — ${(c as any).effect}`));
       }
       moves.push(rp(null, 'Skip (clear nothing)'));
+      return moves;
+    }
+
+    case 'blockHazard': {
+      // Discount Countermeasures reaction — the DEFENDER decides: discard a card
+      // to block the incoming hazard, or decline and take it.
+      const what = d.hazardTitle ? `${d.hazardTitle}` : 'the incoming hazard (face-down)';
+      for (const c of player.hand) {
+        if (c.type === 'hazard') continue;
+        moves.push(rp(c.instanceId, `BLOCK ${what}: discard ${c.title} (${d.cardTitle ?? 'Countermeasures'})`));
+      }
+      moves.push(rp(null, `DECLINE — take ${what}`));
       return moves;
     }
 
@@ -923,9 +937,14 @@ function cmdView() {
   const engine = loadEngine();
   const state = engine.getState();
   if (state.gameOver) { printGameOver(state); return; }
-  const player = state.players[state.currentPlayerIndex];
-  const moves = enumerate(state, player);
-  console.log(renderPOV(state, player, moves, digestFor(state, player.name)));
+  // A pending decision is rendered from ITS owner's POV (blockHazard, forceDiscard,
+  // choosePowerLoss belong to the defender) — their hand, their choices, no leak of
+  // the acting player's private info to the deciding seat.
+  const pov = (state.pendingAction
+    ? state.players.find(pl => pl.id === state.pendingAction!.playerId)
+    : undefined) ?? state.players[state.currentPlayerIndex];
+  const moves = enumerate(state, pov);
+  console.log(renderPOV(state, pov, moves, digestFor(state, pov.name)));
 }
 
 function cmdAct(args: string[]) {
@@ -938,7 +957,11 @@ function cmdAct(args: string[]) {
   const engine = loadEngine();
   const state = engine.getState();
   const player = state.players[state.currentPlayerIndex];
-  const actorName = player.name;
+  // A pending resolution is credited to the pending's OWNER (the defender on
+  // blockHazard/forceDiscard), not the player whose turn it happens to be.
+  const actorName = (state.pendingAction
+    ? state.players.find(pl => pl.id === state.pendingAction!.playerId)?.name
+    : undefined) ?? player.name;
   const moves = enumerate(state, player);
   if (index < 0 || index >= moves.length) { console.error(`Index out of range (0..${moves.length - 1}).`); process.exit(1); }
 
@@ -1083,6 +1106,9 @@ function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number,
     if (actorIndex !== undefined && state.currentPlayerIndex !== actorIndex) break;
     const player = state.players[state.currentPlayerIndex];
     const p = state.pendingAction!;
+    // A block decision belongs to the DEFENDER, never the acting player — always
+    // halt and surface it so the other seat's brain decides (view names them).
+    if (p.type === 'blockHazard') return true;
     const choices = enumeratePending(state, player);
     let pick = choices[0];
 
@@ -1372,7 +1398,9 @@ function cmdDo(steps: string[]) {
     const needsPlayer = withRng(() => resolvePendings(engine, hint, actorIndex, reallocHint, action.type));
     if (needsPlayer) {
       const pend = engine.getState().pendingAction!;
-      console.log(`  ⏸ YOUR CHOICE (${pend.type}) — remaining steps skipped.`);
+      const decider = engine.getState().players.find(pp => pp.id === pend.playerId);
+      const whose = decider && decider.id !== player.id ? `${decider.name}'S CHOICE` : 'YOUR CHOICE';
+      console.log(`  ⏸ ${whose} (${pend.type}) — remaining steps skipped.`);
       console.log(`  Run "view" for the numbered options, answer with "act <index>", then continue your turn (finish with "end").`);
       console.log(`  (Tip: hints avoid the pause — complete:weapons, complete:credits, etc.)`);
       break;

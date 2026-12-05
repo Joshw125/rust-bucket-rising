@@ -1546,6 +1546,64 @@ function ForceDiscardModal() {
   );
 }
 
+/** Discount Countermeasures reaction: the DEFENDER picks a card to discard & block, or declines. */
+function BlockHazardModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'blockHazard') return null;
+  if (!shouldShow) return null;
+
+  const player = gameState.players.find(p => p.id === pending.playerId);
+  if (!player) return null;
+
+  const attacker = gameState.players.find(p => p.id === pending.data?.originPlayerId);
+  const incoming = pending.data?.hazardTitle; // known for hand passes; face-down for deck gives
+  const handCards = player.hand.filter(c => c.type !== 'hazard');
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-2xl max-h-[80vh] overflow-y-auto">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">🛡️</div>
+          <h2 className="text-2xl font-bold text-logistics-light">
+            {player.name}: Block the incoming hazard?
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">
+            {attacker?.name ?? 'An opponent'} is giving you {incoming ? <span className="text-red-400 font-semibold">{incoming}</span> : 'a hazard (face-down)'}.
+            {' '}{pending.data?.cardTitle ?? 'Discount Countermeasures'}: discard a card to block it — or take the hazard.
+          </p>
+        </div>
+        {handCards.length > 0 && (
+          <div className="flex gap-2 flex-wrap justify-center mb-4">
+            {handCards.map(card => (
+              <div
+                key={card.instanceId}
+                className="cursor-pointer hover:scale-105 transition-transform"
+                onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: card.instanceId })}
+                title={`Discard ${card.title} to block`}
+              >
+                <Card card={card} size="normal" />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex justify-center">
+          <button
+            className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-semibold"
+            onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: null })}
+          >
+            Decline — take the hazard
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ChooseOpponentDiscardModal() {
   const gameState = useGameStore((s) => s.gameState);
   const dispatch = useGameStore((s) => s.dispatch);
@@ -2725,6 +2783,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
         <ClearOwnHazardFreeModal />
         <InstallChoiceModal />
         <ForceDiscardModal />
+        <BlockHazardModal />
         <ChooseOpponentDiscardModal />
         <ChoosePowerLossModal />
         <ForceUninstallModal />
@@ -3362,6 +3421,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
 
       {/* Interaction modals */}
       <ForceDiscardModal />
+      <BlockHazardModal />
       <ChooseOpponentDiscardModal />
       <ChoosePowerLossModal />
       <ForceUninstallModal />

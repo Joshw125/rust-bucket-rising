@@ -12,7 +12,7 @@ import {
   getTotalPower,
 } from './GameEngine.js';
 import { CAPTAINS, getCaptainById } from '../data/captains.js';
-import { TIER_1_CARDS, TIER_2_CARDS, TIER_3_CARDS, ALL_ACTION_CARDS, STARTING_CARDS } from '../data/cards.js';
+import { TIER_1_CARDS, TIER_2_CARDS, TIER_3_CARDS, ALL_ACTION_CARDS, STARTING_CARDS, HAZARD_CARDS } from '../data/cards.js';
 import type { ActionCard, CardInstance, Captain } from '../types/index.js';
 
 function cap(id: string): Captain {
@@ -430,16 +430,18 @@ describe('v4 rule-bender installs', () => {
     expect(player.credits).toBe(creditsBefore + 1);
   });
 
-  it('Discount Countermeasures blocks ONE incoming hazard per turn, no refund (Nov 2026)', () => {
+  it('Discount Countermeasures: AI defender auto-blocks ONE hazard per turn, no refund', () => {
     const engine = newGame();
     const attacker = engine.getPlayer(0)!;
     const defender = engine.getPlayer(1)!;
+    defender.isAI = true; // AI keeps the decision-free auto-block
     installDirect(engine, defender.id, 'Discount Countermeasures', 'logistics');
     defender.currentPower = { weapons: 0, computers: 0, engines: 0, logistics: 0 };
 
     const handBefore = defender.hand.length;
     const given = engine['giveHazard'](attacker, defender);
     expect(given).toBe(false); // blocked
+    expect(engine.getState().pendingAction).toBeNull(); // no decision for AI
     expect(defender.hazardsInDeck).toBe(0);
     expect(defender.hand.length).toBe(handBefore - 1); // discard is a real cost now
     expect(getTotalPower(defender.currentPower)).toBe(0); // no ⚡ refund
@@ -454,6 +456,77 @@ describe('v4 rule-bender installs', () => {
     if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
     const given3 = engine['giveHazard'](attacker, defender);
     expect(given3).toBe(false); // blocked again
+  });
+
+  it('Discount Countermeasures: human defender CHOOSES — block with a picked card', () => {
+    const engine = newGame();
+    const attacker = engine.getPlayer(0)!;
+    const defender = engine.getPlayer(1)!;
+    installDirect(engine, defender.id, 'Discount Countermeasures', 'logistics');
+
+    const given = engine['giveHazard'](attacker, defender);
+    expect(given).toBe(false); // undecided yet
+    const pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('blockHazard');
+    expect(pending?.playerId).toBe(defender.id); // the DEFENDER decides
+
+    // Pick a specific (not the cheapest) card to pitch
+    const nonHazards = defender.hand.filter(c => c.type !== 'hazard');
+    const pick = nonHazards[nonHazards.length - 1]!;
+    const handBefore = defender.hand.length;
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: pick.instanceId })).toBe(true);
+    expect(engine.getState().pendingAction).toBeNull();
+    expect(defender.hazardsInDeck).toBe(0); // blocked
+    expect(defender.hand.length).toBe(handBefore - 1);
+    expect(defender.hand.find(c => c.instanceId === pick.instanceId)).toBeUndefined(); // THAT card paid
+    expect(defender.discard.some(c => c.instanceId === pick.instanceId)).toBe(true);
+
+    // Once per turn: a second give lands without a prompt
+    expect(engine['giveHazard'](attacker, defender)).toBe(true);
+    expect(defender.hazardsInDeck).toBe(1);
+  });
+
+  it('Discount Countermeasures: human defender may DECLINE — hazard lands, attacker riders fire', () => {
+    const engine = newGame();
+    const attacker = engine.getPlayer(0)!;
+    const defender = engine.getPlayer(1)!;
+    attacker.captain = cap('pirate'); // +2 Fame on give — must fire only on a REAL give
+    installDirect(engine, defender.id, 'Discount Countermeasures', 'logistics');
+
+    const deckBefore = engine.getState().hazardDeck.length;
+    expect(engine['giveHazard'](attacker, defender)).toBe(false); // undecided
+    expect(attacker.fame).toBe(0); // nothing fired while undecided
+    expect(engine.getState().hazardDeck.length).toBe(deckBefore); // hazard still in deck
+
+    const handBefore = defender.hand.length;
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: null })).toBe(true); // decline
+    expect(defender.hazardsInDeck).toBe(1); // hazard landed
+    expect(defender.hand.length).toBe(handBefore); // no card paid
+    expect(attacker.fame).toBe(2); // Pirate on-give fired on the completed give
+    // Block stays AVAILABLE (declining is not using it)
+    expect(engine['findBlocker'](defender)).not.toBeNull();
+  });
+
+  it('blockHazard: pass-from-hand keeps the hazard in the giver hand until decided', () => {
+    const engine = newGame();
+    const attacker = engine.getPlayer(0)!;
+    const defender = engine.getPlayer(1)!;
+    installDirect(engine, defender.id, 'Discount Countermeasures', 'logistics');
+    const hazard = createCardInstance(HAZARD_CARDS[0]);
+    attacker.hand.push(hazard);
+    attacker.hazardsInDeck = 1;
+
+    expect(engine['passHazardFromHand'](attacker, defender, hazard.instanceId)).toBe(false);
+    const pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('blockHazard');
+    expect(pending?.data?.hazardTitle).toBe(hazard.title); // a hand pass is a known card
+    expect(attacker.hand.some(c => c.instanceId === hazard.instanceId)).toBe(true); // still held
+
+    // Block: hazard stays in the giver's hand
+    const payer = defender.hand.find(c => c.type !== 'hazard')!;
+    engine.dispatch({ type: 'RESOLVE_PENDING', choice: payer.instanceId });
+    expect(attacker.hand.some(c => c.instanceId === hazard.instanceId)).toBe(true);
+    expect(defender.hazardsInDeck).toBe(0);
   });
 });
 
