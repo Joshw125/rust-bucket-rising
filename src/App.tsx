@@ -69,7 +69,7 @@ function MainMenu({
               RISING
             </span>
           </h2>
-          <p className="text-amber-200/60 mt-4 text-lg">The Galaxy's Most Dangerous Game Show</p>
+          <p className="text-amber-200/60 mt-4 text-lg">Fly junk. Get famous. Try not to die.</p>
           <p className="text-amber-300/30 mt-2 text-sm">Digital Playtest Edition</p>
         </div>
 
