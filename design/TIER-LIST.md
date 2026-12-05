@@ -1,4 +1,4 @@
-# Rust Bucket Rising — Tier List (generated 2026-12-01)
+# Rust Bucket Rising — Tier List (generated 2026-12-05)
 
 Sources: static math over the data files, plus 37 archived reasoning playtest
 games (Claude seat-brains, Nov 2026 campaign) mined for buys/plays/completions, plus
@@ -165,42 +165,58 @@ Campaign totals: 98 hazards given, 52 blocked.
 - **Hazard aggro** — Taxes leaders effectively at 3p (dead-heat finish); blocked hard by Countermeasures pre-nerf; chase costs cripple it vs mobile targets.
 - **Hazard-tolerant (clear-payoff)** — Structurally dormant — opponents simply don't feed it. Deterrence value only.
 
+## Pacing & seats (reasoning games)
+
+Reply-turn overturn = the player who crossed 25 first did NOT win (someone later in the
+round out-scored them on the reply). Seat reads here are confounded by board luck in
+unseeded games — for clean seat evidence use `arena init --seed N` mirrored pairs
+(same board, seats swapped) and compare the pair.
+
+| Players | Games | Avg turns | Avg winning fame | Avg margin | Wins by seat | Reply-turn overturns |
+|---|---|---|---|---|---|---|
+| 2p | 33 | 8.0 | 26.7 | 7.8 | P1:15 P2:18 | 5/33 |
+| 3p | 2 | 8.5 | 26.5 | 3.5 | P1:0 P2:0 P3:2 | 1/2 |
+| 4p | 2 | 9.5 | 30.0 | 6.0 | P1:1 P2:0 P3:1 P4:0 | 1/2 |
+
+Close games (margin ≤ 2): 8 of 37; reply turns overturned the
+trigger player in 5/8 of those — the "closer seat" effect lives in close games.
+
 ## Games in this dataset
 
-- `game1`: P2_Engineer 24, P1_Tycoon 23
-- `game2`: P2_Tycoon 28, P1_Engineer 27
-- `game3`: P2_Navigator 25, P1_Scrapper 18
-- `p1g1-broker-engineer`: P1_Broker 28, P2_Engineer 23
-- `p1g2-wanderer-navigator`: P1_Wanderer 25, P2_Navigator 15
-- `p1g3-veteran-daredevil`: P1_Veteran 26, P2_Daredevil 21
-- `p1g4-technologist-scrapper`: P1_Technologist 27, P2_Scrapper 16
-- `p1g5-ranger-tycoon`: P1_Ranger 26, P2_Tycoon 16
-- `p1g6-strategist-pirate`: P1_Strategist 26, P2_Pirate 0
-- `p2g1-3p-tycoon-veteran-technologist`: P3_Technologist 25, P2_Veteran 20, P1_Tycoon 14
-- `p2g2-3p-scrapper-wanderer-navigator`: P3_Navigator 28, P2_Wanderer 26, P1_Scrapper 19
-- `p2g3-4p-engineer-broker-daredevil-ranger`: P1_Engineer 33, P2_Broker 22, P3_Daredevil 21, P4_Ranger 10
-- `p2g4-4p-pirate-veteran-tycoon-technologist`: P3_Tycoon 27, P1_Pirate 26, P2_Veteran 13, P4_Technologist 6
-- `swiss1-g1-navigator-strategist`: P2_Strategist 28, P1_Navigator 25
-- `swiss1-g2-wanderer-technologist`: P1_Wanderer 25, P2_Technologist 17
-- `swiss1-g3-ranger-broker`: P1_Ranger 27, P2_Broker 23
-- `swiss1-g4-veteran-engineer`: P2_Engineer 25, P1_Veteran 21
-- `swiss1-g5-scrapper-tycoon`: P1_Scrapper 27, P2_Tycoon 18
-- `swiss1-g6-daredevil-pirate`: P2_Pirate 27, P1_Daredevil 12
-- `swiss2-g1-strategist-wanderer`: P2_Wanderer 25, P1_Strategist 19
-- `swiss2-g2-engineer-ranger`: P2_Ranger 25, P1_Engineer 21
-- `swiss2-g3-pirate-scrapper`: P1_Pirate 28, P2_Scrapper 4
-- `swiss2-g4-technologist-navigator`: P1_Technologist 28, P2_Navigator 23
-- `swiss2-g5-broker-veteran`: P2_Veteran 26, P1_Broker 22
-- `swiss2-g6-tycoon-daredevil`: P2_Daredevil 27, P1_Tycoon 26
-- `swiss3-g1-ranger-wanderer`: P2_Wanderer 25, P1_Ranger 24
-- `swiss3-g2-engineer-pirate`: P2_Pirate 26, P1_Engineer 9
-- `swiss3-g3-strategist-technologist`: P2_Technologist 32, P1_Strategist 26
-- `swiss3-g4-scrapper-veteran`: P2_Veteran 29, P1_Scrapper 27
-- `swiss3-g5-daredevil-navigator`: P1_Daredevil 32, P2_Navigator 21
-- `swiss3-g6-broker-tycoon`: P1_Broker 31, P2_Tycoon 27
-- `swiss4-g1-pirate-wanderer`: P2_Wanderer 26, P1_Pirate 4
-- `swiss4-g2-veteran-ranger`: P1_Veteran 32, P2_Ranger 19
-- `swiss4-g3-daredevil-technologist`: P2_Technologist 25, P1_Daredevil 20
-- `swiss4-g4-engineer-strategist`: P1_Engineer 26, P2_Strategist 26
-- `swiss4-g5-scrapper-broker`: P2_Broker 23, P1_Scrapper 18
-- `swiss4-g6-tycoon-navigator`: P2_Navigator 22, P1_Tycoon 13
+- `game1`: P2_Engineer 24, P1_Tycoon 23 — 9T, margin 1
+- `game2`: P2_Tycoon 28, P1_Engineer 27 — 9T, margin 1, reply overturn
+- `game3`: P2_Navigator 25, P1_Scrapper 18 — 8T, margin 7
+- `p1g1-broker-engineer`: P1_Broker 28, P2_Engineer 23 — 9T, margin 5
+- `p1g2-wanderer-navigator`: P1_Wanderer 25, P2_Navigator 15 — 6T, margin 10
+- `p1g3-veteran-daredevil`: P1_Veteran 26, P2_Daredevil 21 — 9T, margin 5
+- `p1g4-technologist-scrapper`: P1_Technologist 27, P2_Scrapper 16 — 7T, margin 11
+- `p1g5-ranger-tycoon`: P1_Ranger 26, P2_Tycoon 16 — 7T, margin 10
+- `p1g6-strategist-pirate`: P1_Strategist 26, P2_Pirate 0 — 9T, margin 26
+- `p2g1-3p-tycoon-veteran-technologist`: P3_Technologist 25, P2_Veteran 20, P1_Tycoon 14 — 9T, margin 5
+- `p2g2-3p-scrapper-wanderer-navigator`: P3_Navigator 28, P2_Wanderer 26, P1_Scrapper 19 — 8T, margin 2, reply overturn
+- `p2g3-4p-engineer-broker-daredevil-ranger`: P1_Engineer 33, P2_Broker 22, P3_Daredevil 21, P4_Ranger 10 — 9T, margin 11
+- `p2g4-4p-pirate-veteran-tycoon-technologist`: P3_Tycoon 27, P1_Pirate 26, P2_Veteran 13, P4_Technologist 6 — 10T, margin 1, reply overturn
+- `swiss1-g1-navigator-strategist`: P2_Strategist 28, P1_Navigator 25 — 9T, margin 3, reply overturn
+- `swiss1-g2-wanderer-technologist`: P1_Wanderer 25, P2_Technologist 17 — 6T, margin 8
+- `swiss1-g3-ranger-broker`: P1_Ranger 27, P2_Broker 23 — 7T, margin 4
+- `swiss1-g4-veteran-engineer`: P2_Engineer 25, P1_Veteran 21 — 10T, margin 4
+- `swiss1-g5-scrapper-tycoon`: P1_Scrapper 27, P2_Tycoon 18 — 8T, margin 9
+- `swiss1-g6-daredevil-pirate`: P2_Pirate 27, P1_Daredevil 12 — 11T, margin 15
+- `swiss2-g1-strategist-wanderer`: P2_Wanderer 25, P1_Strategist 19 — 7T, margin 6
+- `swiss2-g2-engineer-ranger`: P2_Ranger 25, P1_Engineer 21 — 6T, margin 4
+- `swiss2-g3-pirate-scrapper`: P1_Pirate 28, P2_Scrapper 4 — 11T, margin 24
+- `swiss2-g4-technologist-navigator`: P1_Technologist 28, P2_Navigator 23 — 7T, margin 5
+- `swiss2-g5-broker-veteran`: P2_Veteran 26, P1_Broker 22 — 8T, margin 4
+- `swiss2-g6-tycoon-daredevil`: P2_Daredevil 27, P1_Tycoon 26 — 8T, margin 1, reply overturn
+- `swiss3-g1-ranger-wanderer`: P2_Wanderer 25, P1_Ranger 24 — 7T, margin 1
+- `swiss3-g2-engineer-pirate`: P2_Pirate 26, P1_Engineer 9 — 9T, margin 17
+- `swiss3-g3-strategist-technologist`: P2_Technologist 32, P1_Strategist 26 — 9T, margin 6, reply overturn
+- `swiss3-g4-scrapper-veteran`: P2_Veteran 29, P1_Scrapper 27 — 9T, margin 2, reply overturn
+- `swiss3-g5-daredevil-navigator`: P1_Daredevil 32, P2_Navigator 21 — 8T, margin 11
+- `swiss3-g6-broker-tycoon`: P1_Broker 31, P2_Tycoon 27 — 9T, margin 4
+- `swiss4-g1-pirate-wanderer`: P2_Wanderer 26, P1_Pirate 4 — 6T, margin 22
+- `swiss4-g2-veteran-ranger`: P1_Veteran 32, P2_Ranger 19 — 8T, margin 13
+- `swiss4-g3-daredevil-technologist`: P2_Technologist 25, P1_Daredevil 20 — 8T, margin 5
+- `swiss4-g4-engineer-strategist`: P1_Engineer 26, P2_Strategist 26 — 7T, margin 0
+- `swiss4-g5-scrapper-broker`: P2_Broker 23, P1_Scrapper 18 — 7T, margin 5
+- `swiss4-g6-tycoon-navigator`: P2_Navigator 22, P1_Tycoon 13 — 7T, margin 9

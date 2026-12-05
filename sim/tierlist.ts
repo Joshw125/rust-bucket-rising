@@ -127,6 +127,11 @@ function gradeByQuantile(values: number[], v: number): string {
 // ─── Transcript mining ───────────────────────────────────────────────────────
 interface GameRecord {
   dir: string;
+  turns: number;
+  margin: number;          // winner fame − runner-up fame
+  winnerSeat: number;      // 1-based seat (state.players order)
+  triggerName: string | null;   // who crossed 25 first (endGameTriggeredBy)
+  replyWin: boolean | null;     // true = a reply turn overturned the trigger player
   players: Array<{ name: string; captain: string; fame: number; missions: number; placement: number; winner: boolean }>;
 }
 const cardBuys: Record<string, { w: number; l: number }> = {};
@@ -147,7 +152,16 @@ function mineArchives() {
     const state = JSON.parse(fs.readFileSync(path.join(ARENA_DIR, dir, 'final-state.json'), 'utf8'));
     if (!state.gameOver) continue;
     const ranked = [...state.players].sort((a: any, b: any) => b.fame - a.fame);
-    const rec: GameRecord = { dir, players: [] };
+    const trigger = state.endGameTriggeredBy ?? null;
+    const rec: GameRecord = {
+      dir,
+      turns: state.turn ?? 0,
+      margin: ranked[0].fame - (ranked[1]?.fame ?? 0),
+      winnerSeat: state.players.findIndex((p: any) => p.id === ranked[0].id) + 1,
+      triggerName: trigger?.name ?? null,
+      replyWin: trigger ? ranked[0].id !== trigger.id : null,
+      players: [],
+    };
     const winnersByName: Record<string, boolean> = {};
     state.players.forEach((p: any) => {
       const placement = ranked.findIndex(r => r.id === p.id) + 1;
@@ -301,12 +315,44 @@ function generate(): string {
   for (const [name, note] of STRATEGY_NOTES) L.push(`- **${name}** — ${note}`);
   L.push('');
 
+  // Pacing & seats — the numbers the campaign tracked by hand (reply turns,
+  // closer-seat wins, game length), aggregated from every archived game.
+  L.push('## Pacing & seats (reasoning games)');
+  L.push('');
+  L.push('Reply-turn overturn = the player who crossed 25 first did NOT win (someone later in the');
+  L.push('round out-scored them on the reply). Seat reads here are confounded by board luck in');
+  L.push('unseeded games — for clean seat evidence use `arena init --seed N` mirrored pairs');
+  L.push('(same board, seats swapped) and compare the pair.');
+  L.push('');
+  L.push('| Players | Games | Avg turns | Avg winning fame | Avg margin | Wins by seat | Reply-turn overturns |');
+  L.push('|---|---|---|---|---|---|---|');
+  const byCount = new Map<number, GameRecord[]>();
+  for (const g of games) {
+    const n = g.players.length;
+    byCount.set(n, [...(byCount.get(n) ?? []), g]);
+  }
+  for (const [n, gs] of [...byCount.entries()].sort((a, b) => a[0] - b[0])) {
+    const avg = (f: (g: GameRecord) => number) => gs.reduce((a, g) => a + f(g), 0) / gs.length;
+    const seatWins = Array.from({ length: n }, (_, i) => gs.filter(g => g.winnerSeat === i + 1).length);
+    const withTrigger = gs.filter(g => g.replyWin !== null);
+    const overturns = withTrigger.filter(g => g.replyWin).length;
+    L.push(`| ${n}p | ${gs.length} | ${fmt(avg(g => g.turns))} | ${fmt(avg(g => g.players.find(p => p.winner)!.fame))} | ${fmt(avg(g => g.margin))} | ${seatWins.map((w, i) => `P${i + 1}:${w}`).join(' ')} | ${overturns}/${withTrigger.length} |`);
+  }
+  L.push('');
+  const close = games.filter(g => g.margin <= 2);
+  const closeWithTrigger = close.filter(g => g.replyWin !== null);
+  const closeOverturns = closeWithTrigger.filter(g => g.replyWin).length;
+  L.push(`Close games (margin ≤ 2): ${close.length} of ${games.length}; reply turns overturned the`);
+  L.push(`trigger player in ${closeOverturns}/${closeWithTrigger.length} of those — the "closer seat" effect lives in close games.`);
+  L.push('');
+
   L.push('## Games in this dataset');
   L.push('');
   for (const g of games) {
     const line = g.players.sort((a, b) => a.placement - b.placement)
       .map(p => `${p.name} ${p.fame}`).join(', ');
-    L.push(`- \`${g.dir}\`: ${line}`);
+    const pace = g.turns ? ` — ${g.turns}T, margin ${g.margin}${g.replyWin === true ? ', reply overturn' : ''}` : '';
+    L.push(`- \`${g.dir}\`: ${line}${pace}`);
   }
   L.push('');
   return L.join('\n');
