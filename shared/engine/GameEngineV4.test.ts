@@ -61,7 +61,7 @@ beforeEach(() => {
 describe('v4 card data', () => {
   it('has the v4 pool sizes: 5 T1, 37 T2, 11 T3', () => {
     expect(TIER_1_CARDS).toHaveLength(5);
-    expect(TIER_2_CARDS).toHaveLength(37);
+    expect(TIER_2_CARDS).toHaveLength(38);
     expect(TIER_3_CARDS).toHaveLength(11);
   });
 
@@ -77,10 +77,12 @@ describe('v4 card data', () => {
     }
   });
 
-  it('has 12 captains, all with starting arrays', () => {
-    expect(CAPTAINS).toHaveLength(12);
+  it('has 14 captains, all with starting arrays', () => {
+    expect(CAPTAINS).toHaveLength(14);
+    // Mechanic sums to 4: it pays for its day-one Cargo Relay install.
+    const outliers: Record<string, number> = { mechanic: 4 };
     for (const captain of CAPTAINS) {
-      expect(getTotalPower(captain.startingArray), captain.name).toBe(5);
+      expect(getTotalPower(captain.startingArray), captain.name).toBe(outliers[captain.id] ?? 5);
     }
   });
 });
@@ -819,5 +821,131 @@ describe('hazard clear costs (holistic fixes)', () => {
     expect(state.pendingAction).toBeNull();
     expect(state.hazardDeck.length).toBe(deckBefore + 1);
     expect(state.hazardDeck[0].instanceId).toBe(spores.instanceId);
+  });
+});
+
+
+// -----------------------------------------------------------------------------
+// Dec 2026 captains & cards (Tycoon buff, Mechanic, Quartermaster, Stasis Locker)
+// -----------------------------------------------------------------------------
+
+describe('Dec 2026 captains & cards', () => {
+  beforeEach(() => resetInstanceIdCounter());
+
+  it('Tycoon: +1 credit at turn start, on top of the bank', () => {
+    const engine = newGame(['tycoon', 'scrapper']);
+    const tycoon = engine.getPlayer(0)!;
+
+    // Turn 1 initial phase already ran at game start → income fired
+    expect(tycoon.credits).toBe(1);
+
+    // Bank: end the turn holding 5 credits → clamp to 3, then +1 income = 4
+    tycoon.credits = 5;
+    engine.dispatch({ type: 'END_TURN' });
+    if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
+    engine.dispatch({ type: 'END_TURN' }); // scrapper passes
+    expect(tycoon.credits).toBe(4); // bank 3 + income 1
+  });
+
+  it('Mechanic: starts the game with a Cargo Relay installed (sum-4 array)', () => {
+    const engine = newGame(['mechanic', 'scrapper']);
+    const mech = engine.getPlayer(0)!;
+
+    const inst = mech.installations.logistics as (ActionCard & { instanceId: string }) | null;
+    expect(inst?.id).toBe('cargo-relay');
+    const arr = mech.captain.startingArray;
+    expect(arr.weapons + arr.computers + arr.engines + arr.logistics).toBe(4);
+
+    // The install fires its first tick at turn 1's initial phase: Cargo Relay
+    // grants +1⚡ (choice) → the game opens on a powerAllocation prompt.
+    const pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('powerAllocation');
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: { weapons: 0, computers: 0, engines: 0, logistics: 1 } })).toBe(true);
+  });
+
+  it('Quartermaster: keepCards pending at cleanup — keep 2, draw back to 5', () => {
+    const engine = newGame(['quartermaster', 'scrapper']);
+    const qm = engine.getPlayer(0)!;
+    const keepA = qm.hand[0].instanceId;
+    const keepB = qm.hand[1].instanceId;
+
+    engine.dispatch({ type: 'END_TURN' });
+    let pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('keepCards');
+    expect(pending?.playerId).toBe(qm.id);
+
+    // Keep one → the same pending stays up with one slot left
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: keepA })).toBe(true);
+    pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('keepCards');
+    expect(pending?.data?.remaining).toBe(1);
+
+    // Keep a second → allowance used, cleanup runs, turn passes
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: keepB })).toBe(true);
+    expect(engine.getState().currentPlayerIndex).toBe(1);
+    expect(qm.hand.length).toBe(5); // 2 kept + 3 drawn
+    const ids = qm.hand.map(c => c.instanceId);
+    expect(ids).toContain(keepA);
+    expect(ids).toContain(keepB);
+  });
+
+  it('Quartermaster: declining keeps nothing — normal cleanup', () => {
+    const engine = newGame(['quartermaster', 'scrapper']);
+    const qm = engine.getPlayer(0)!;
+    const oldIds = qm.hand.map(c => c.instanceId);
+
+    engine.dispatch({ type: 'END_TURN' });
+    expect(engine.getState().pendingAction?.type).toBe('keepCards');
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: null })).toBe(true);
+    expect(qm.hand.length).toBe(5);
+    for (const id of qm.hand.map(c => c.instanceId)) {
+      expect(oldIds).not.toContain(id);
+    }
+  });
+
+  it('Quartermaster AI: auto-keeps its priciest action cards, no pending', () => {
+    const engine = newGame(['quartermaster', 'scrapper']);
+    const qm = engine.getPlayer(0)!;
+    qm.isAI = true;
+    const bought = createCardInstance(findCard('Temporal Jump'));
+    qm.hand.push(bought);
+
+    engine.dispatch({ type: 'END_TURN' });
+    // No keepCards pending — AI resolved inline (next player's turn may queue
+    // its own pendings, but never a keepCards for the AI)
+    expect(engine.getState().pendingAction?.type).not.toBe('keepCards');
+    expect(qm.hand.map(c => c.instanceId)).toContain(bought.instanceId);
+    expect(qm.hand.length).toBe(5);
+  });
+
+  it('Stasis Locker install: keep 1 card at cleanup via the install', () => {
+    const engine = newGame(['navigator', 'scrapper']);
+    const nav = engine.getPlayer(0)!;
+    installDirect(engine, 0, 'Stasis Locker', 'logistics');
+    const keep = nav.hand[3].instanceId;
+
+    engine.dispatch({ type: 'END_TURN' });
+    const pending = engine.getState().pendingAction;
+    expect(pending?.type).toBe('keepCards');
+    expect(pending?.data?.amount).toBe(1);
+    expect(engine.dispatch({ type: 'RESOLVE_PENDING', choice: keep })).toBe(true);
+    expect(engine.getState().currentPlayerIndex).toBe(1);
+    expect(nav.hand.map(c => c.instanceId)).toContain(keep);
+    expect(nav.hand.length).toBe(5);
+  });
+
+  it('Mission replacement arrives face-down unless somebody is at the location', () => {
+    const engine = newGame(['navigator', 'scrapper']);
+    const state = engine.getState();
+
+    // Nobody at L4 → replacement is face-down
+    for (const p of state.players) p.location = 1;
+    engine['replaceMission'](4);
+    expect(state.trackMissions[4]?.revealed).toBe(false);
+
+    // Somebody standing at L4 → replacement arrives revealed
+    state.players[1].location = 4;
+    engine['replaceMission'](4);
+    expect(state.trackMissions[4]?.revealed).toBe(true);
   });
 });

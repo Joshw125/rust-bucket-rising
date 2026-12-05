@@ -64,8 +64,8 @@ npx tsx sync/push-to-sheets.ts cell "tab" A2 val  # Write single cell
 - `bolt.png` / `gear.png` / `trophy.png` — reward type icons
 
 ## Key Data Files (now under shared/)
-- `shared/data/cards.ts` — 53 action cards (5 T1 + 37 T2 + 11 T3) + 10 hazard types (v4 set)
-- `shared/data/captains.ts` — 12 captains, each with a starting array summing to 5 (Pirate deliberately breaks the shape: W4 E1, alt-win "mess-around tier")
+- `shared/data/cards.ts` — 54 action cards (5 T1 + 38 T2 + 11 T3) + 10 hazard types (v4 set + Dec 2026 Stasis Locker)
+- `shared/data/captains.ts` — 14 captains, each with a starting array summing to 5 (deliberate breaks: Pirate W4 E1, alt-win "mess-around tier"; Mechanic sums to 4, paying for its day-one Cargo Relay install)
 - `shared/data/missions.ts` — 30 missions across 3 zones (near/mid/deep), v3-rework rewards
 - `shared/data/constants.ts` — Game settings (Weapons abilities cost 2⚡/4⚡ in v4)
 - `shared/types/index.ts` — All type definitions
@@ -86,7 +86,7 @@ is the canonical rules summary.
 - **v4 market rule**: once per turn AT a station you may look through ONE stack; it stays open permanently for everyone. Buy ANY card from an open stack. T1 always open.
 - **Fame law**: every card costing 5–6 credits awards 1 Fame on purchase; 7+ awards 2.
 - **Fame cards** (Sponsor Plug etc.) are a setup-toggle variant, default OFF (matches the physical GenCon build).
-- **Missions at locations 2-6 start hidden.** Only L1 is revealed at game start. Missions reveal when any player visits or when replaced after completion. (A Nov 2026 experiment revealing L2 at setup was reverted — hidden ≠ unavailable, so it only added starting info that P1 acts on first, and it deleted an early Wanderer trigger.)
+- **Missions at locations 2-6 start hidden.** Only L1 is revealed at game start. Missions reveal when any player visits. **Replacements after completion arrive FACE-DOWN unless a player is at that location at end of the completing turn** (Dec 2026 ruling — previously replacements were always revealed). (A Nov 2026 experiment revealing L2 at setup was reverted — hidden ≠ unavailable, so it only added starting info that P1 acts on first, and it deleted an early Wanderer trigger.)
 - 25 Fame triggers the game end: **finish the round** (remaining players in turn order take their turns; if the last player triggers it the game ends after their turn — user ruling Nov 2026, engine implements this). Then the end-game hazard penalty applies: **-1 Fame per hazard still in deck** (1:1, not 1:3; docs briefly claimed the latter — they lied).
 - Hazard copies: 3 for common (first 5), 1 for rare (last 5)
 
@@ -171,6 +171,10 @@ how the printed cards differ:
 | All "+N⚡ (your choice)" grants prompt the acting player | ✅ | n/a (app parity fix — physical always had the choice) | ✅ already the physical rule |
 | Countermeasures block is the DEFENDER's choice (pick the discard, or decline and take the hazard) | ✅ (Dec 2026) | n/a (app parity fix — physical always had the choice) | ✅ already the physical rule |
 | Temporal Jump: the extra turn starts with a 3-card hand (was full 5) | ✅ | ✅ (v4 Tier 3 Market Cards G7) | ❌ old text (full extra turn) |
+| Tycoon: +1 credit at turn start (bank unchanged at 3) | ✅ (Dec 2026) | ✅ (Captains v4 F6) | ❌ old text (bank only) |
+| NEW captains: Mechanic (starts with Cargo Relay installed, sum-4 array) & Quartermaster (keep up to 2 cards at cleanup) | ✅ (Dec 2026) | ✅ (Captains v4 rows 14-15) | ❌ not in kit |
+| NEW card: Stasis Locker (T2 logistics 5cr, install 2: keep 1 card at cleanup) | ✅ (Dec 2026) | ✅ (v4 Tier 2 Market Cards row 39) | ❌ not in kit |
+| Mission replacements arrive face-down unless a player is at that location | ✅ (Dec 2026) | n/a (rules change, not card text) | ❌ rulebook says replacements are revealed |
 
 ## Workflow
 Sheets (source of truth for stats) → Dextrous (card design/JPGs) → Print / TTS / App

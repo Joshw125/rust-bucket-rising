@@ -54,7 +54,9 @@
  *   clearOwnHazardFree · installChoice · draw3keep1 (Strategist keeps 2) ·
  *   forceDiscard (incl. hazard clear-cost payment) ·
  *   blockHazard (Countermeasures reaction — ALWAYS halts: the DEFENDER's brain
- *   answers via view/act, choosing which card to pitch or declining the block)
+ *   answers via view/act, choosing which card to pitch or declining the block) ·
+ *   keepCards (Quartermaster/Stasis Locker cleanup — ALWAYS halts: pick cards to
+ *   keep one at a time, null to stop; kept cards count toward the drawn-up hand)
  */
 
 import * as fs from 'fs';
@@ -678,6 +680,19 @@ function enumeratePending(state: GameState, currentPlayer: Player): Move[] {
       return moves;
     }
 
+    case 'keepCards': {
+      // Quartermaster / Stasis Locker at cleanup: pick cards to keep one at a
+      // time (the pending stays up while slots remain), or stop keeping.
+      const keptIds = (d as any).keptIds ?? [];
+      const remaining = d.remaining ?? 0;
+      for (const c of player.hand) {
+        if (keptIds.includes(c.instanceId)) continue;
+        moves.push(rp(c.instanceId, `KEEP ${c.title} through cleanup (${remaining} slot${remaining !== 1 ? 's' : ''} left)`));
+      }
+      moves.push(rp(null, keptIds.length > 0 ? 'DONE keeping — discard the rest & draw' : 'Keep nothing — normal cleanup'));
+      return moves;
+    }
+
     case 'installChoice': {
       // Efficient Routing install: choice = index into the install's installChoice options
       let options: any[] | undefined;
@@ -1109,6 +1124,9 @@ function resolvePendings(engine: GameEngine, hint?: string, actorIndex?: number,
     // A block decision belongs to the DEFENDER, never the acting player — always
     // halt and surface it so the other seat's brain decides (view names them).
     if (p.type === 'blockHazard') return true;
+    // keepCards (Quartermaster/Stasis Locker cleanup) is a real hand-shaping
+    // decision — halt so the acting brain picks instead of auto-resolving.
+    if (p.type === 'keepCards') return true;
     const choices = enumeratePending(state, player);
     let pick = choices[0];
 

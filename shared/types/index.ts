@@ -238,6 +238,8 @@ export interface InstallEffectData extends CardEffectData {
   installChoice?: CardEffectData[];
   /** Discount Countermeasures install: when you'd receive a hazard, you may discard a card to block it (Nov 2026: once per turn, no refund). */
   reactionBlockHazard?: { discardCost: number; draw?: number; powerChoice?: number; oncePerTurn?: boolean };
+  /** Stasis Locker: at cleanup, keep up to N cards in hand (you still draw up to a full hand). */
+  keepAtCleanup?: number;
 }
 
 export interface ReactionData {
@@ -394,6 +396,14 @@ export interface CaptainAbility {
    * from hand as credits when buying (returned to the hazard deck).
    */
   pirate?: boolean;
+
+  // ─── Dec 2026 captains ───
+  /** Tycoon buff: +N credits at turn start (on top of the bank). */
+  creditsPerTurn?: number;
+  /** Mechanic: start the game with this card (by id) already installed. */
+  startingInstall?: string;
+  /** Quartermaster: at cleanup, keep up to N cards in hand (draw back up to a full hand). */
+  keepAtCleanup?: number;
 }
 
 export interface Captain {
@@ -561,7 +571,8 @@ export interface PendingAction {
     | 'giveHazardUpTo'       // Chain Reaction: choice = playerId or null to stop (data.remaining tracks count)
     | 'buyDestination'       // Express Lane: choice = 'deck' | 'discard' (or 'hand' when Refit Contract installed)
     | 'clearOwnHazardFree'   // Salvage Rig play: choice = hazardInstanceId or null
-    | 'blockHazard';         // Discount Countermeasures reaction (DEFENDER decides): choice = hand card instanceId to discard & block, or null to take the hazard
+    | 'blockHazard'          // Discount Countermeasures reaction (DEFENDER decides): choice = hand card instanceId to discard & block, or null to take the hazard
+    | 'keepCards';           // Quartermaster / Stasis Locker at cleanup: choice = hand card instanceId to keep (repeats while slots remain), or null to stop keeping
   playerId: number;
   data?: {
     amount?: number;
@@ -603,6 +614,9 @@ export interface PendingAction {
     hazardTitle?: string; // display: known for hand/passOnClear gives, undefined for face-down deck gives
     onGivePower?: number; // attacker's per-hazard rider (Chain Reaction) — granted only if the give completes
     resumePending?: PendingAction; // pending suspended under this decision; restored after it resolves
+
+    // keepCards fields (Quartermaster captain / Stasis Locker install)
+    keptIds?: string[]; // instanceIds already chosen to keep this cleanup
   };
 }
 

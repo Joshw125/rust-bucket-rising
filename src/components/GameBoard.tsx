@@ -1604,6 +1604,68 @@ function BlockHazardModal() {
   );
 }
 
+function KeepCardsModal() {
+  const gameState = useGameStore((s) => s.gameState);
+  const dispatch = useGameStore((s) => s.dispatch);
+  const shouldShow = useShouldShowPendingAction();
+
+  if (!gameState) return null;
+  const pending = gameState.pendingAction;
+  if (pending?.type !== 'keepCards') return null;
+  if (!shouldShow) return null;
+
+  const player = gameState.players.find(p => p.id === pending.playerId);
+  if (!player) return null;
+
+  const keptIds = pending.data?.keptIds ?? [];
+  const remaining = pending.data?.remaining ?? 0;
+  const selectable = player.hand.filter(c => !keptIds.includes(c.instanceId));
+
+  return (
+    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+      <div className="game-panel p-6 max-w-2xl max-h-[80vh] overflow-y-auto">
+        <div className="text-center mb-4">
+          <div className="text-4xl mb-2">🗄️</div>
+          <h2 className="text-2xl font-bold text-logistics-light">
+            Keep cards through cleanup?
+          </h2>
+          <p className="text-slate-400 text-sm mt-2">
+            {pending.data?.cardTitle ?? 'Quartermaster'}: keep up to {remaining} more card{remaining !== 1 ? 's' : ''} in hand.
+            Kept cards count toward the hand you draw back up to.
+          </p>
+          {keptIds.length > 0 && (
+            <p className="text-emerald-400 text-sm mt-1">
+              Keeping: {player.hand.filter(c => keptIds.includes(c.instanceId)).map(c => c.title).join(', ')}
+            </p>
+          )}
+        </div>
+        {selectable.length > 0 && (
+          <div className="flex gap-2 flex-wrap justify-center mb-4">
+            {selectable.map(card => (
+              <div
+                key={card.instanceId}
+                className="cursor-pointer hover:scale-105 transition-transform"
+                onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: card.instanceId })}
+                title={`Keep ${card.title}`}
+              >
+                <Card card={card} size="normal" />
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex justify-center">
+          <button
+            className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-semibold"
+            onClick={() => dispatch({ type: 'RESOLVE_PENDING', choice: null })}
+          >
+            {keptIds.length > 0 ? 'Done — discard the rest' : 'Keep nothing'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ChooseOpponentDiscardModal() {
   const gameState = useGameStore((s) => s.gameState);
   const dispatch = useGameStore((s) => s.dispatch);
@@ -2155,6 +2217,20 @@ function PowerAllocationPendingModal() {
     { key: 'logistics' as SystemType, name: 'Logistics', color: 'bg-logistics', textColor: 'text-logistics-light' },
   ];
 
+  // Undo is only offered for mid-turn grants (a card/ability the player just
+  // used). Turn-start install power has no action to take back — undoing there
+  // would restore the PREVIOUS turn's snapshot.
+  const canUndo = !pendingAction.data?.fromInstallPhase;
+  const undoButton = canUndo ? (
+    <button
+      className="w-full py-1.5 mt-2 rounded-lg font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600"
+      onClick={() => dispatch({ type: 'RESTART_TURN' })}
+      title="Take back the action that granted this power"
+    >
+      ↩ Undo action
+    </button>
+  ) : null;
+
   // Quick path: single power — just click a system button
   if (total === 1) {
     return (
@@ -2180,6 +2256,7 @@ function PowerAllocationPendingModal() {
               </button>
             ))}
           </div>
+          {undoButton}
         </div>
       </div>
     );
@@ -2277,6 +2354,15 @@ function PowerAllocationPendingModal() {
         >
           {remaining === 0 ? 'Confirm ⚡' : `Assign ${remaining} more ⚡`}
         </button>
+        {allocated > 0 && (
+          <button
+            className="w-full py-1.5 mt-2 rounded-lg font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600"
+            onClick={() => setAllocation({ weapons: 0, computers: 0, engines: 0, logistics: 0 })}
+          >
+            Reset allocation
+          </button>
+        )}
+        {undoButton}
       </div>
     </div>
   );
@@ -2784,6 +2870,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
         <InstallChoiceModal />
         <ForceDiscardModal />
         <BlockHazardModal />
+        <KeepCardsModal />
         <ChooseOpponentDiscardModal />
         <ChoosePowerLossModal />
         <ForceUninstallModal />
@@ -3422,6 +3509,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
       {/* Interaction modals */}
       <ForceDiscardModal />
       <BlockHazardModal />
+      <KeepCardsModal />
       <ChooseOpponentDiscardModal />
       <ChoosePowerLossModal />
       <ForceUninstallModal />

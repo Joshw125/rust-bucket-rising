@@ -132,6 +132,22 @@ export function createPlayer(id: number, name: string, captain: Captain, isAI = 
 
   const startingPower = createStartingPowerState(captain);
 
+  // Mechanic: starts the game with a card already installed (fires its first
+  // tick at turn 1's initial phase like any other install — no setup bonus).
+  const installations: Player['installations'] = {
+    weapons: null,
+    computers: null,
+    engines: null,
+    logistics: null,
+  };
+  if (captain.ability.startingInstall) {
+    const startCard = [...TIER_1_CARDS, ...TIER_2_CARDS, ...TIER_3_CARDS]
+      .find(c => c.id === captain.ability.startingInstall);
+    if (startCard && startCard.system) {
+      installations[startCard.system] = createCardInstance(startCard);
+    }
+  }
+
   return {
     id,
     name,
@@ -143,12 +159,7 @@ export function createPlayer(id: number, name: string, captain: Captain, isAI = 
     hand: [],
     discard: [],
     played: [],
-    installations: {
-      weapons: null,
-      computers: null,
-      engines: null,
-      logistics: null,
-    },
+    installations,
     gearInstallations: {
       weapons: null,
       computers: null,
@@ -776,6 +787,13 @@ export class GameEngine {
       player.movesRemaining += player.captain.ability.freeMove;
     }
 
+    // Tycoon (Dec 2026 buff): +N credits at turn start, on top of the bank
+    const creditsPerTurn = player.captain.ability.creditsPerTurn;
+    if (creditsPerTurn) {
+      player.credits += creditsPerTurn;
+      this.log(`${player.name}'s ${player.captain.name} ability: +${creditsPerTurn} credit${creditsPerTurn > 1 ? 's' : ''}`, 'action');
+    }
+
     // 3. Reveal Hazard Cards in hand (AFTER installations/captains have given power)
     const hazardsInHand = player.hand.filter(c => c.type === 'hazard');
 
@@ -893,7 +911,7 @@ export class GameEngine {
     this.log(`Action Phase begins`, 'info');
   }
 
-  private enterCleanupPhase(): void {
+  private enterCleanupPhase(keptIds: string[] = []): void {
     const player = this.getCurrentPlayer();
 
     // Stats tracking — capture before cleanup discards/draws
@@ -911,14 +929,20 @@ export class GameEngine {
     player.discard.push(...player.played);
     player.played = [];
 
-    // Discard remaining hand (including hazards)
-    player.discard.push(...player.hand);
-    player.hand = [];
+    // Discard remaining hand (including hazards) — except cards kept through
+    // cleanup (Quartermaster / Stasis Locker). Kept cards count against the
+    // hand you draw back up to, so keeping is selection, not card advantage.
+    const kept = keptIds.length > 0 ? player.hand.filter(c => keptIds.includes(c.instanceId)) : [];
+    player.discard.push(...player.hand.filter(c => !keptIds.includes(c.instanceId)));
+    player.hand = kept;
+    if (kept.length > 0) {
+      this.log(`${player.name} keeps ${kept.map(c => c.title).join(', ')} through cleanup`, 'action');
+    }
 
     // Draw new hand — a Temporal Jump extra turn starts with only 3 cards
     // (Nov 2026 balance: the extra turn decided two straight playtest games
     // as a full second turn; the smaller hand taxes it without touching fame).
-    this.drawCards(player, this.state.extraTurnQueued ? 3 : HAND_SIZE);
+    this.drawCards(player, Math.max(0, (this.state.extraTurnQueued ? 3 : HAND_SIZE) - player.hand.length));
 
     // Check victory condition
     if (player.fame >= VICTORY_THRESHOLD && !this.state.endGameTriggeredBy) {
@@ -1219,8 +1243,46 @@ export class GameEngine {
       const g = this._pendingInstallPowerChoices.shift()!;
       this.gainChoicePower(endingPlayer, g.powerAmount, g.cardTitle ?? 'queued choice power');
     }
+
+    // Quartermaster captain / Stasis Locker install: the player may keep up to N
+    // hand cards through cleanup (they still only draw up to a full hand).
+    const keepAllowance = this.getKeepAllowance(endingPlayer);
+    if (keepAllowance > 0 && endingPlayer.hand.length > 0) {
+      if (endingPlayer.isAI) {
+        // AI heuristic: keep the most expensive non-hazard, non-starter cards.
+        const kept = [...endingPlayer.hand]
+          .filter(c => c.type === 'action')
+          .sort((a, b) => ((b as ActionCard).cost ?? 0) - ((a as ActionCard).cost ?? 0))
+          .slice(0, keepAllowance)
+          .map(c => c.instanceId);
+        this.enterCleanupPhase(kept);
+        return;
+      }
+      this.state.pendingAction = {
+        type: 'keepCards',
+        playerId: endingPlayer.id,
+        data: {
+          amount: keepAllowance,
+          remaining: keepAllowance,
+          keptIds: [],
+          cardTitle: endingPlayer.captain.ability.keepAtCleanup ? endingPlayer.captain.name : 'Stasis Locker',
+        },
+      };
+      return; // cleanup continues when the keepCards pending resolves
+    }
+
     // Transition to cleanup phase which handles end-of-turn logic
     this.enterCleanupPhase();
+  }
+
+  /** Total keep-at-cleanup allowance: captain ability + any installed cards that grant it. */
+  private getKeepAllowance(player: Player): number {
+    let n = player.captain.ability.keepAtCleanup ?? 0;
+    for (const system of SYSTEMS) {
+      const inst = player.installations[system] as (ActionCard & { instanceId: string }) | null;
+      if (inst?.installData?.keepAtCleanup) n += inst.installData.keepAtCleanup;
+    }
+    return n;
   }
 
   private endGame(): void {
@@ -3330,10 +3392,18 @@ export class GameEngine {
 
     if (pool.length > 0) {
       const newMission = pool.pop()!;
+      // Dec 2026 ruling: a replacement mission is only revealed if somebody is
+      // AT that location when it arrives (end of the completing turn) —
+      // otherwise it enters face-down like a setup mission, and reveals when
+      // visited (which also feeds Wanderer triggers).
+      const someoneThere = this.state.players.some(p => p.location === location);
       this.state.trackMissions[location] = {
         mission: newMission,
-        revealed: true,
+        revealed: someoneThere,
       };
+      if (!someoneThere) {
+        this.log(`A new mission arrives face-down at location ${location}`, 'info');
+      }
     } else {
       this.state.trackMissions[location] = null;
     }
@@ -4720,6 +4790,32 @@ export class GameEngine {
           return true;
         }
         break;
+      }
+
+      case 'keepCards': {
+        // Quartermaster / Stasis Locker at cleanup: choice = hand card instanceId
+        // to keep (repeats while slots remain), or null to stop and clean up.
+        const d = pending.data ?? {};
+        const keptIds = d.keptIds ?? [];
+        const keepId = typeof choice === 'string' ? choice : null;
+
+        if (keepId) {
+          const valid = (d.remaining ?? 0) > 0
+            && !keptIds.includes(keepId)
+            && player.hand.some(c => c.instanceId === keepId);
+          if (!valid) return false;
+          keptIds.push(keepId);
+          d.keptIds = keptIds;
+          d.remaining = (d.remaining ?? 1) - 1;
+          // More slots and more cards to pick from? The same pending stays up.
+          if (d.remaining > 0 && player.hand.length > keptIds.length) {
+            return true;
+          }
+        }
+
+        this.state.pendingAction = null;
+        this.enterCleanupPhase(keptIds);
+        return true;
       }
     }
 

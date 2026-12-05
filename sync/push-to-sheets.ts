@@ -30,7 +30,7 @@ interface CaptainAppData {
  * Read captain data from the app's captains.ts source file.
  */
 function readAppCaptains(): CaptainAppData[] {
-  const captainsPath = path.resolve(__dirname, '..', 'src', 'data', 'captains.ts');
+  const captainsPath = path.resolve(__dirname, '..', 'shared', 'data', 'captains.ts');
   const source = fs.readFileSync(captainsPath, 'utf-8');
 
   const captains: CaptainAppData[] = [];

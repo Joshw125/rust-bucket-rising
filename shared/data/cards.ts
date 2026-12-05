@@ -129,7 +129,7 @@ export const TIER_1_CARDS: ActionCard[] = [
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Tier 2 Cards (Station 3) — 37 cards
+// Tier 2 Cards (Station 3) — 38 cards
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const TIER_2_CARDS: ActionCard[] = [
@@ -725,6 +725,24 @@ export const TIER_2_CARDS: ActionCard[] = [
     installData: { abilityUpgrade: { system: 'computers', abilityIndex: 0 } },
     copies: 1,
     flavor: 'It only catches fire a little.',
+  },
+  {
+    // Dec 2026: install version of the Quartermaster's keep-through-cleanup
+    // mechanic (user-requested alongside the captain).
+    id: 'stasis-locker',
+    title: 'Stasis Locker',
+    type: 'action',
+    tier: 2,
+    cost: 5,
+    installCost: 2,
+    system: 'logistics',
+    fame: 1,
+    effect: '+2⚡ Logistics',
+    effectData: { power: { logistics: 2 } },
+    installEffect: 'At cleanup, keep 1 card in hand (draw up to a full hand)',
+    installData: { keepAtCleanup: 1 },
+    copies: 2,
+    flavor: 'Time moves differently in drawer three. Don’t ask about drawer four.',
   },
 ];
 

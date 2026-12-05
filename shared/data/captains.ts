@@ -3,7 +3,8 @@
 //
 // Canon: "Captains v4" sheet tab (including the user's Aug 2026 edits:
 // Navigator E2/L1, Pirate E1/L0, Ranger +1 credit).
-// Arrays sum to 5 (Pirate deliberately breaks the shape convention: W4 E1).
+// Arrays sum to 5 (deliberate shape breaks: Pirate W4 E1; Mechanic sums to 4,
+// paying for its day-one Cargo Relay install).
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import type { Captain } from '../types/index.js';
@@ -48,9 +49,12 @@ export const CAPTAINS: Captain[] = [
   {
     id: 'tycoon',
     name: 'Tycoon',
-    effect: 'Your credits carry over between turns (max 3).',
+    // Dec 2026 buff: 0-4 Swiss / 2-9 campaign — the bank never filled under tempo
+    // pressure. +1cr/turn ≈ +1⚡/turn of kit value (Logistics 1⚡→1cr), in line
+    // with other captains, and gives the bank something to hold.
+    effect: 'At turn start: +1 Credit. Your credits carry over between turns (max 3).',
     startingArray: { weapons: 0, computers: 2, engines: 1, logistics: 2 },
-    ability: { creditBank: 3 },
+    ability: { creditBank: 3, creditsPerTurn: 1 },
     flavor: 'Profit first. Then plasma.',
     image: 'Tycoon.png',
   },
@@ -119,6 +123,26 @@ export const CAPTAINS: Captain[] = [
     ability: { offStationTurnStart: { powerChoice: 1, credits: 1 } },
     flavor: 'The stations smell like recycled air and lies.',
     image: 'Ranger.png',
+  },
+
+  // ─── Dec 2026 experimental captains (not in the printed GenCon kit) ───
+  {
+    id: 'mechanic',
+    name: 'Mechanic',
+    // Pays for the day-one install with a sum-4 starting array (deliberate
+    // shape break, like the Pirate's W4 E1).
+    effect: 'Start the game with a Cargo Relay installed.',
+    startingArray: { weapons: 0, computers: 1, engines: 1, logistics: 2 },
+    ability: { startingInstall: 'cargo-relay' },
+    flavor: 'If it rattles, it works. If it screams, it works harder.',
+  },
+  {
+    id: 'quartermaster',
+    name: 'Quartermaster',
+    effect: 'At cleanup: keep up to 2 cards in hand, then draw up to a 5-card hand.',
+    startingArray: { weapons: 1, computers: 1, engines: 1, logistics: 2 },
+    ability: { keepAtCleanup: 2 },
+    flavor: 'Everything in its place. Especially the contraband.',
   },
 ];
 

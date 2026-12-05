@@ -174,9 +174,11 @@ describe('Player Creation', () => {
     });
 
     it('every captain starting array sums to 5 (except intentional outliers)', () => {
+      // Mechanic sums to 4: it pays for its day-one Cargo Relay install.
+      const outliers: Record<string, number> = { mechanic: 4 };
       for (const captain of CAPTAINS) {
         const total = getTotalPower(captain.startingArray);
-        expect(total, `${captain.name} array should sum to 5`).toBe(5);
+        expect(total, `${captain.name} array sum`).toBe(outliers[captain.id] ?? 5);
       }
     });
 
@@ -338,7 +340,7 @@ describe('Turn Management', () => {
       engine.dispatch({ type: 'END_TURN' });
       if (engine.getState().pendingAction) engine.dispatch({ type: 'RESOLVE_PENDING', choice: null });
 
-      expect(engine.getPlayer(0)!.credits).toBe(3); // banked max 3, not 5, not 0
+      expect(engine.getPlayer(0)!.credits).toBe(4); // banked max 3 (not 5, not 0) + 1 turn-start income (Dec 2026 buff)
     });
 
     it('non-Tycoon credits reset to 0 at turn start', () => {
