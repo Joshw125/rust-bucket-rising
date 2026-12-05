@@ -87,30 +87,34 @@ function sortHandCards(cards: CardInstance[]): CardInstance[] {
 
 function calculateFanPositions(cardCount: number) {
   if (cardCount === 0) return [];
-  if (cardCount === 1) return [{ rotation: 0, translateX: 60, translateY: 0 }];
 
-  // Card dimensions for xlarge cards
   const cardWidth = 180;
   const containerWidth = 600;
-  const padding = 60; // Padding from left edge (shifted right)
 
-  // Calculate spacing to fit cards with nice overlap
-  // We want visible portion of each card to be decent but overlap nicely
-  const availableWidth = containerWidth - cardWidth - padding * 2;
-  const maxSpacing = 80; // Maximum spacing between cards (more spread out)
-  const calculatedSpacing = Math.min(maxSpacing, availableWidth / Math.max(cardCount - 1, 1));
+  if (cardCount === 1) {
+    return [{ rotation: 0, translateX: (containerWidth - cardWidth) / 2, translateY: 0 }];
+  }
 
-  // Subtle rotation for held-in-hand feel
-  const maxRotation = Math.min(8, cardCount * 1.2);
+  // Cards pivot around a point well below the hand, like cards held in a fist:
+  // rotation grows linearly outward from the center card, and the vertical drop
+  // is quadratic in the offset (≈ (1 − cosθ)·R) — edge cards sit LOWER than the
+  // center card. That drop direction is what makes a fan read as physical.
+  const perCardDeg = Math.min(6.5, 26 / (cardCount - 1));
+  const spacing = Math.min(76, (containerWidth - cardWidth - 16) / (cardCount - 1));
   const centerIndex = (cardCount - 1) / 2;
+  const startX = (containerWidth - (cardWidth + spacing * (cardCount - 1))) / 2;
+  const dropPerDeg = 0.6;
+  const maxDrop = centerIndex * centerIndex * perCardDeg * dropPerDeg;
 
   return Array.from({ length: cardCount }, (_, index) => {
     const offset = index - centerIndex;
 
     return {
-      rotation: offset * (maxRotation / Math.max(centerIndex, 1)),
-      translateX: padding + index * calculatedSpacing,
-      translateY: -Math.abs(offset) * 4, // Slight arc - edge cards lower (negative = up)
+      rotation: offset * perCardDeg,
+      translateX: startX + index * spacing,
+      // Shift the whole arc up by maxDrop so edge cards rest on the container
+      // bottom and the center card arcs above them (keeps the fan unclipped).
+      translateY: offset * offset * perCardDeg * dropPerDeg - maxDrop,
     };
   });
 }
@@ -239,7 +243,7 @@ function HandCard({
     >
       {/* The card itself - Click to play! (hover handled by CSS) */}
       <div
-        className="relative cursor-pointer"
+        className="relative cursor-pointer card-on-table"
         onClick={handleCardClick}
       >
         <Card card={card} size="xlarge" />

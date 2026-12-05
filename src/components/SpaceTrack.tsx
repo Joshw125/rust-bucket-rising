@@ -109,6 +109,17 @@ const SYSTEM_CHIP: Record<'weapons' | 'computers' | 'engines' | 'logistics', str
   logistics: 'bg-logistics',
 };
 
+// Hand-placed look: each location's mission sits at a fixed sub-degree tilt.
+// Literal class names so Tailwind JIT generates them.
+const MISSION_TILT = [
+  'rotate-[0.6deg]',
+  '-rotate-[0.9deg]',
+  'rotate-[0.4deg]',
+  '-rotate-[0.5deg]',
+  'rotate-[0.8deg]',
+  '-rotate-[0.3deg]',
+];
+
 function AffordabilityStrip({
   requirements,
   viewerPower,
@@ -230,7 +241,11 @@ function TrackLocation({
       <div className={compact ? 'mt-1' : 'mt-2'}>
         {mission ? (
           <div
-            className={clsx('relative transition-transform', (mission.revealed || peeked) && 'cursor-pointer hover:scale-105')}
+            className={clsx(
+              'relative transition-transform card-on-table',
+              MISSION_TILT[(location - 1) % MISSION_TILT.length],
+              (mission.revealed || peeked) && 'cursor-pointer hover:scale-105',
+            )}
             onClick={() => (mission.revealed || peeked) && onViewMission?.(mission)}
           >
             <MissionCard
@@ -288,7 +303,7 @@ function ZoneLabel({ zone, compact }: { zone: 'near' | 'mid' | 'deep'; compact?:
   return (
     <div className="relative w-0 flex-shrink-0 flex items-start justify-center" style={{ marginTop: compact ? 38 : 60 }}>
       <span className={clsx(
-        'absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-bold px-1.5 py-0.5 rounded z-10',
+        'absolute left-1/2 -translate-x-1/2 whitespace-nowrap font-display font-bold tracking-widest px-1.5 py-0.5 rounded z-10',
         compact ? 'text-[8px]' : 'text-[10px]',
         style.text,
         style.labelBg,

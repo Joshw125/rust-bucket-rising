@@ -6,6 +6,10 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        // Instrument-panel engraving voice: console labels, zone markers, action buttons
+        display: ['"Chakra Petch"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
       colors: {
         // System colors - matching the original game aesthetic
         weapons: {

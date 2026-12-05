@@ -299,9 +299,25 @@
 }
 
 .hand-card:hover {
-  /* Keep X position but pop up and scale */
-  transform: translateX(var(--tx)) translateY(calc(var(--ty) - 60px)) rotate(var(--rot)) scale(1.12) !important;
+  /* Pull the card out of the fan: straighten it, lift all cards to one height */
+  transform: translateX(var(--tx)) translateY(-64px) rotate(0deg) scale(1.1) !important;
   z-index: 100 !important;
+}
+
+/* Cards read as physical: contact shadow + soft ambient falloff */
+.card-on-table {
+  border-radius: 0.5rem;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.55),
+    0 6px 14px -4px rgba(0, 0, 0, 0.6),
+    0 18px 32px -16px rgba(0, 0, 0, 0.55);
+}
+
+.hand-card:hover .card-on-table {
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.5),
+    0 14px 28px -6px rgba(0, 0, 0, 0.65),
+    0 32px 56px -18px rgba(0, 0, 0, 0.6);
 }
 
 .hand-card-actions {
@@ -679,3 +695,78 @@
     display: none !important;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Ship console — the physical instrument mat the bottom band is built on.
+   Steel plate with seams, a rivet row, and a hazard-tape welt on the top edge.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ship-console {
+  position: relative;
+  border-top: 1px solid rgba(251, 191, 36, 0.18);
+  background:
+    repeating-linear-gradient(90deg,
+      transparent 0px, transparent 219px,
+      rgba(0, 0, 0, 0.35) 219px, rgba(0, 0, 0, 0.35) 221px),
+    linear-gradient(180deg,
+      rgba(48, 42, 38, 0.94) 0%,
+      rgba(28, 25, 26, 0.97) 45%,
+      rgba(15, 14, 17, 0.99) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 18px 28px -20px rgba(0, 0, 0, 0.9);
+}
+
+/* Hazard-tape welt along the top seam (game-show set dressing) */
+.ship-console::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 4px;
+  background: repeating-linear-gradient(-45deg, #92400e 0 9px, #161413 9px 18px);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Rivet row just under the welt */
+.ship-console::after {
+  content: '';
+  position: absolute;
+  top: 9px; left: 12px; right: 12px;
+  height: 5px;
+  background-image: radial-gradient(circle at 2.5px 2.5px,
+    rgba(255, 214, 150, 0.28) 1px,
+    rgba(0, 0, 0, 0.5) 1.7px,
+    transparent 2.4px);
+  background-size: 72px 5px;
+  background-repeat: repeat-x;
+  pointer-events: none;
+}
+
+/* Instrument module bolted onto the console (system panels) */
+.console-module {
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(37, 36, 46, 0.92) 0%, rgba(18, 17, 24, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.6),
+    0 3px 8px -2px rgba(0, 0, 0, 0.6);
+}
+
+/* Physical deck: two offset card layers behind the top card */
+.deck-stack {
+  position: relative;
+  z-index: 0;
+}
+.deck-stack::before,
+.deck-stack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: rgba(12, 11, 15, 0.95);
+  border: 1px solid rgba(146, 64, 14, 0.45);
+  z-index: -1;
+}
+.deck-stack::before { transform: translate(2px, 2px) rotate(1.1deg); }
+.deck-stack::after  { transform: translate(4px, 4px) rotate(-0.7deg); }

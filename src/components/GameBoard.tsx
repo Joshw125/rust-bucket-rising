@@ -337,7 +337,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
           disabled={!canMoveLeft}
           tooltipLines={!canMoveLeft ? getMoveTooltipLines('left') : []}
           className={clsx(
-            'px-4 py-2 rounded-lg font-semibold transition-all',
+            'px-4 py-2 rounded-lg font-display font-semibold transition-all',
             canMoveLeft
               ? 'bg-engines hover:bg-engines-light text-white shadow-lg shadow-engines/20'
               : 'bg-slate-700/50 text-slate-500 cursor-not-allowed',
@@ -354,7 +354,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
           disabled={!canMoveRight}
           tooltipLines={!canMoveRight ? getMoveTooltipLines('right') : []}
           className={clsx(
-            'px-4 py-2 rounded-lg font-semibold transition-all',
+            'px-4 py-2 rounded-lg font-display font-semibold transition-all',
             canMoveRight
               ? 'bg-engines hover:bg-engines-light text-white shadow-lg shadow-engines/20'
               : 'bg-slate-700/50 text-slate-500 cursor-not-allowed',
@@ -372,7 +372,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
         disabled={missionDisabled}
         tooltipLines={missionTooltipLines}
         className={clsx(
-          'px-4 py-2 rounded-lg font-semibold transition-all',
+          'px-4 py-2 rounded-lg font-display font-semibold transition-all',
           isMyTurn && meetsMissionRequirements
             ? 'bg-deep hover:bg-deep-light text-white shadow-lg shadow-deep/20 animate-pulse-subtle'
             : missionRevealed
@@ -388,7 +388,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
       {isMyTurn && remoteOpsTargets.map(loc => (
         <button
           key={loc}
-          className="px-3 py-2 rounded-lg font-semibold transition-all bg-computers hover:bg-computers-light text-white shadow-lg shadow-computers/20 text-sm"
+          className="px-3 py-2 rounded-lg font-display font-semibold transition-all bg-computers hover:bg-computers-light text-white shadow-lg shadow-computers/20 text-sm"
           onClick={() => storeCompleteMission(loc)}
           title={`Remote Ops: complete "${gameState.trackMissions[loc]?.mission.title}" at location ${loc} as if you were there`}
         >
@@ -399,7 +399,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
       {/* Market */}
       <button
         className={clsx(
-          'px-4 py-2 rounded-lg font-semibold transition-all',
+          'px-4 py-2 rounded-lg font-display font-semibold transition-all',
           showMarket
             ? 'bg-amber-500 text-slate-900 shadow-lg shadow-amber-500/20'
             : 'bg-slate-700/50 hover:bg-slate-600 text-slate-200',
@@ -416,7 +416,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
         disabled={!isMyTurn || !canRestart}
         tooltipLines={getRestartTooltipLines()}
         className={clsx(
-          'px-3 py-2 rounded-lg font-semibold transition-all text-sm flex items-center gap-1',
+          'px-3 py-2 rounded-lg font-display font-semibold transition-all text-sm flex items-center gap-1',
           isMyTurn && canRestart
             ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/30'
             : 'bg-slate-800 text-slate-600 cursor-not-allowed',
@@ -431,7 +431,7 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
         disabled={!isMyTurn}
         tooltipLines={!isMyTurn ? ['Wait for your turn'] : []}
         className={clsx(
-          'px-6 py-2 rounded-lg font-bold transition-all shadow-lg',
+          'px-6 py-2 rounded-lg font-display font-bold tracking-wide transition-all shadow-lg',
           isMyTurn
             ? 'bg-red-700 hover:bg-red-600 text-white shadow-red-900/30'
             : 'bg-slate-700 text-slate-500 cursor-not-allowed shadow-none',
@@ -3203,35 +3203,25 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
 
           {/* SHIP CONSOLE — the digital player mat: piles | system gauges+installs+abilities | hand.
               Laid out at its natural width, then auto-scaled to fit the window. */}
-          <div className="flex-none relative z-20 border-t border-amber-900/30 bg-slate-950/60">
+          <div className="flex-none relative z-20 ship-console">
           <AutoFitSection sizeToContent maxScale={1}>
-          <div className="flex items-end gap-3 px-4 py-2 w-max">
+          <div className="flex items-end gap-3 px-4 pt-4 pb-2 w-max">
           <div className="flex-none flex items-end gap-3">
             {/* Deck pile */}
             <div className="flex flex-col items-center">
-              <div className="relative">
-                {localPlayer.deck.length > 4 && (
-                  <div className="absolute top-1 left-1">
-                    <CardBack size="tiny" />
-                  </div>
-                )}
-                {localPlayer.deck.length > 2 && (
-                  <div className="absolute top-0.5 left-0.5">
-                    <CardBack size="tiny" />
-                  </div>
-                )}
+              <div className={clsx('relative', localPlayer.deck.length > 1 && 'deck-stack')}>
                 <CardBack size="tiny" />
                 <div className="absolute -bottom-1 -right-1 bg-amber-600 text-white text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center shadow-lg">
                   {localPlayer.deck.length}
                 </div>
               </div>
-              <span className="text-slate-500 text-[10px] mt-1 font-semibold">DECK</span>
+              <span className="text-slate-500 text-[10px] mt-1 font-display font-semibold tracking-wider">DECK</span>
             </div>
 
             {/* Hand count */}
             <div className="flex flex-col items-center px-2">
               <div className="text-amber-400 font-bold text-lg">{localPlayer.hand.length}</div>
-              <span className="text-slate-500 text-[10px]">hand</span>
+              <span className="text-slate-500 text-[10px] font-display tracking-wider">HAND</span>
             </div>
 
             {/* Played pile (this turn) */}
@@ -3255,7 +3245,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                   {localPlayer.played.length}
                 </div>
               </div>
-              <span className="text-green-500 text-[10px] mt-1 font-semibold">PLAYED</span>
+              <span className="text-green-500 text-[10px] mt-1 font-display font-semibold tracking-wider">PLAYED</span>
             </div>
 
             {/* Discard pile */}
@@ -3279,7 +3269,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                   {localPlayer.discard.length}
                 </div>
               </div>
-              <span className="text-slate-500 text-[10px] mt-1 font-semibold">DISCARD</span>
+              <span className="text-slate-500 text-[10px] mt-1 font-display font-semibold tracking-wider">DISCARD</span>
             </div>
           </div>
 

@@ -522,19 +522,20 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
 
   return (
     <div
-      className={clsx(
-        'rounded-lg bg-slate-900/80 border overflow-hidden',
-      )}
+      className="console-module border overflow-hidden"
       style={{ borderColor: `${config.color}40` }}
     >
       {/* Header: System name + Power pips */}
       <div
         className="flex items-center justify-between px-3 py-2"
-        style={{ backgroundColor: `${config.color}15` }}
+        style={{
+          backgroundColor: `${config.color}15`,
+          boxShadow: `inset 0 -1px 0 ${config.color}50`,
+        }}
       >
         <span
-          className="text-sm font-bold uppercase tracking-wide"
-          style={{ color: config.color }}
+          className="text-sm font-display font-bold uppercase tracking-widest"
+          style={{ color: config.color, textShadow: `0 0 10px ${config.color}60` }}
         >
           {config.name}
         </span>
