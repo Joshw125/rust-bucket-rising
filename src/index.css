@@ -717,7 +717,7 @@
     inset 0 18px 28px -20px rgba(0, 0, 0, 0.9);
 }
 
-/* Hazard-tape welt along the top seam (game-show set dressing) */
+/* Hazard-tape welt along the top seam (salvage-yard ship dressing) */
 .ship-console::before {
   content: '';
   position: absolute;
