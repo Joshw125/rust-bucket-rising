@@ -628,7 +628,9 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
               className={clsx(
                 'flex items-center gap-2 px-3 py-2',
                 isUsed && 'opacity-40',
+                canActivate && 'cursor-pointer hover:bg-slate-800/60 transition-colors',
               )}
+              onClick={() => canActivate && onActivate?.(idx)}
             >
               {/* Ability button */}
               <button
@@ -643,7 +645,10 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
                   backgroundColor: canActivate ? config.color : '#374151',
                   color: canActivate ? 'white' : '#6b7280',
                 }}
-                onClick={() => canActivate && onActivate?.(idx)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (canActivate) onActivate?.(idx);
+                }}
                 disabled={!canActivate}
               >
                 {cost}⚡

@@ -21,6 +21,8 @@ export interface SpaceTrackProps {
   onSelectLocation?: (location: number) => void;
   onViewMission?: (mission: TrackMission) => void;
   compact?: boolean; // Mobile-friendly smaller rendering
+  /** Locations whose mission the viewer could complete RIGHT NOW (engine-exact: power, reach, hazards). */
+  completableLocations?: number[];
 }
 
 /** v4 Survey Probes: the viewer may look at face-down missions at adjacent locations. */
@@ -92,6 +94,58 @@ interface TrackLocationProps {
   peeked?: boolean;
   onViewMission?: (mission: TrackMission) => void;
   compact?: boolean;
+  /** The viewer's current power, for have/need affordability chips. */
+  viewerPower?: Player['currentPower'];
+  /** The viewer can complete this mission right now (engine-verified). */
+  ready?: boolean;
+}
+
+// Mission requirement affordability chips: have/need per system, green when
+// covered, red-ringed when short. Tailwind needs literal class names.
+const SYSTEM_CHIP: Record<'weapons' | 'computers' | 'engines' | 'logistics', string> = {
+  weapons: 'bg-weapons',
+  computers: 'bg-computers',
+  engines: 'bg-engines',
+  logistics: 'bg-logistics',
+};
+
+function AffordabilityStrip({
+  requirements,
+  viewerPower,
+  compact,
+}: {
+  requirements: Partial<Record<'weapons' | 'computers' | 'engines' | 'logistics', number>>;
+  viewerPower: Player['currentPower'];
+  compact?: boolean;
+}) {
+  const systems = ['weapons', 'computers', 'engines', 'logistics'] as const;
+  return (
+    <div className={clsx(
+      'absolute inset-x-0 z-10 flex justify-center pointer-events-none',
+      compact ? 'bottom-0.5 gap-0.5' : 'bottom-1 gap-1',
+    )}>
+      {systems.map(sys => {
+        const need = requirements[sys] ?? 0;
+        if (need <= 0) return null;
+        const have = Math.min(viewerPower[sys], need);
+        const met = viewerPower[sys] >= need;
+        return (
+          <div
+            key={sys}
+            className={clsx(
+              'rounded-full flex items-center justify-center font-bold tabular-nums shadow-md shadow-black/60',
+              compact ? 'h-4 px-1 text-[8px]' : 'h-5 px-1.5 text-[10px]',
+              SYSTEM_CHIP[sys],
+              met ? 'text-white' : 'text-white/90 saturate-50 brightness-75 ring-2 ring-red-500',
+            )}
+            title={`${sys[0].toUpperCase() + sys.slice(1)}: ${viewerPower[sys]} of ${need} needed${met ? ' ✓' : ''}`}
+          >
+            {have}/{need}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function TrackLocation({
@@ -105,6 +159,8 @@ function TrackLocation({
   peeked,
   onViewMission,
   compact,
+  viewerPower,
+  ready,
 }: TrackLocationProps) {
   const zone = ZONE_MAP[location];
   const zoneStyle = ZONE_STYLES[zone];
@@ -174,13 +230,14 @@ function TrackLocation({
       <div className={compact ? 'mt-1' : 'mt-2'}>
         {mission ? (
           <div
-            className="relative cursor-pointer transition-transform hover:scale-105"
-            onClick={() => onViewMission?.(mission)}
+            className={clsx('relative transition-transform', (mission.revealed || peeked) && 'cursor-pointer hover:scale-105')}
+            onClick={() => (mission.revealed || peeked) && onViewMission?.(mission)}
           >
             <MissionCard
               mission={mission.mission}
               size={compact ? 'small' : 'large'}
               showBack={!mission.revealed && !peeked}
+              className={clsx(ready && 'rounded-lg ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/40')}
             />
             {/* Survey Probes peek: face-down to the table, visible to you */}
             {!mission.revealed && peeked && (
@@ -190,6 +247,23 @@ function TrackLocation({
               >
                 👁
               </div>
+            )}
+            {/* Engine-verified: you can complete this mission right now */}
+            {ready && (
+              <div className={clsx(
+                'absolute left-1/2 -translate-x-1/2 bg-emerald-400 text-slate-950 font-bold rounded-full shadow-lg shadow-emerald-500/50 z-10',
+                compact ? '-top-1.5 px-1.5 text-[8px]' : '-top-2 px-2 py-0.5 text-[10px]',
+              )}>
+                READY
+              </div>
+            )}
+            {/* Affordability: have/need per required system, through the viewer's eyes */}
+            {mission.revealed && viewerPower && (
+              <AffordabilityStrip
+                requirements={mission.mission.requirements}
+                viewerPower={viewerPower}
+                compact={compact}
+              />
             )}
           </div>
         ) : (
@@ -235,6 +309,7 @@ export function SpaceTrack({
   viewer,
   onViewMission,
   compact,
+  completableLocations,
 }: SpaceTrackProps) {
   const locations = [1, 2, 3, 4, 5, 6] as const;
 
@@ -287,6 +362,8 @@ export function SpaceTrack({
                   peeked={peekedLocations.has(loc)}
                   onViewMission={onViewMission}
                   compact={compact}
+                  viewerPower={peekViewer?.currentPower}
+                  ready={completableLocations?.includes(loc) && state.trackMissions[loc]?.revealed}
                 />
                 {zoneAfter && <ZoneLabel zone={zoneAfter} compact={compact} />}
               </Fragment>

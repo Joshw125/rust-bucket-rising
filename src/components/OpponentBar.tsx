@@ -45,10 +45,13 @@ function InstallChip({
   system,
   cardTitle,
   gearTitle,
+  power,
 }: {
   system: SystemType;
   cardTitle: string | null;
   gearTitle: string | null;
+  /** When given, renders the opponent's live power pips for this system — the mini ship-mat. */
+  power?: number;
 }) {
   const config = SYSTEM_CONFIG[system];
   return (
@@ -56,6 +59,11 @@ function InstallChip({
       <span className={clsx('font-bold w-4 shrink-0', config.textClass)}>
         {system[0].toUpperCase()}
       </span>
+      {power !== undefined && (
+        <span className="shrink-0" title={`${config.name}: ${power}⚡`}>
+          <MiniPowerPips system={system} current={power} />
+        </span>
+      )}
       <div className="flex-1 min-w-0 flex gap-1">
         <span
           className={clsx(
@@ -255,8 +263,8 @@ export function OpponentBar({ opponents, allPlayers, layout = 'horizontal', onVi
                 <span>🃏{opponent.hand.length}</span>
               </div>
 
-              {/* Installed cards + gears — always visible so others can see
-                  at a glance what each opponent is running. */}
+              {/* Mini ship-mat: live power pips + installed cards/gear per system,
+                  always visible — read the table the way you'd glance at a real mat. */}
               <div className="mt-2 space-y-0.5">
                 {SYSTEMS.map(system => {
                   const install = opponent.installations[system];
@@ -267,6 +275,7 @@ export function OpponentBar({ opponents, allPlayers, layout = 'horizontal', onVi
                       system={system}
                       cardTitle={install?.title ?? null}
                       gearTitle={gear?.title ?? null}
+                      power={opponent.currentPower[system]}
                     />
                   );
                 })}
@@ -275,18 +284,11 @@ export function OpponentBar({ opponents, allPlayers, layout = 'horizontal', onVi
               {/* Expanded details */}
               {isExpanded && (
                 <div className="mt-2 pt-2 border-t border-slate-700/50">
-                  <div className="grid grid-cols-2 gap-1">
-                    {SYSTEMS.map(system => {
-                      const config = SYSTEM_CONFIG[system];
-                      return (
-                        <div key={system} className="flex items-center gap-1">
-                          <span className={clsx('text-[10px] w-6', config.textClass)}>
-                            {config.name.substring(0, 3)}
-                          </span>
-                          <MiniPowerPips system={system} current={opponent.currentPower[system]} />
-                        </div>
-                      );
-                    })}
+                  <div className="flex gap-3 text-[10px] text-slate-500">
+                    <span>Deck: {opponent.deck.length}</span>
+                    <span>Discard: {opponent.discard.length}</span>
+                    <span>Missions: {opponent.completedMissions.length}</span>
+                    <span>Hazards: {opponent.hazardsInDeck}</span>
                   </div>
                   {onViewPlayer && (
                     <button

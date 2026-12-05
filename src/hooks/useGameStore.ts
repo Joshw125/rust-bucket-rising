@@ -515,6 +515,19 @@ export const usePlayers = () => {
   return gameState?.players ?? [];
 };
 
+// Dev-only: expose the store for debugging local games from the console,
+// plus a one-call bootstrap: __devNewGame(['scrapper','quartermaster'])
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  const w = window as unknown as Record<string, unknown>;
+  w.__gameStore = useGameStore;
+  w.__devNewGame = async (captainIds: string[] = ['scrapper', 'navigator']) => {
+    const { getCaptainById } = await import('@shared/data/captains');
+    useGameStore.getState().initGame(
+      captainIds.map((id, i) => ({ name: `Player ${i + 1}`, captain: getCaptainById(id)!, isAI: false })),
+    );
+  };
+}
+
 export const useIsGameOver = () => {
   const gameState = useGameStore((state) => state.gameState);
   return gameState?.gameOver ?? false;

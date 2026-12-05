@@ -126,8 +126,8 @@ function MainMenu({
               <div className="font-bold text-amber-300 mb-1">Implemented</div>
               <ul className="text-slate-400 text-xs space-y-1">
                 <li>Full game engine with all rules (v4)</li>
-                <li>12 unique captains</li>
-                <li>53 action cards + 10 hazards</li>
+                <li>{CAPTAINS.length} unique captains</li>
+                <li>54 action cards + 10 hazards</li>
                 <li>30 missions across 3 zones</li>
                 <li>Hot-seat multiplayer (2-4 players)</li>
                 <li className="text-amber-400">AI opponents</li>

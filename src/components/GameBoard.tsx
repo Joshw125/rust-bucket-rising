@@ -18,7 +18,7 @@ import { OpponentBar, getShipImagePath } from './OpponentBar';
 import { PyramidMarket } from './PyramidMarket';
 import { MarketOverlay } from './MarketDisplay';
 import { Card, MissionCard, CardBack } from './Card';
-import { ScaledSection } from './ScaledSection';
+import { ScaledSection, AutoFitSection } from './ScaledSection';
 import { ScaleSettingsPanel } from './ScaleSettingsPanel';
 import { MobileTabBar } from './MobileTabBar';
 import { MobileActionBar } from './MobileActionBar';
@@ -2697,6 +2697,13 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
   // Determine if it's the local player's turn
   const isMyTurn = !isOnlineGame || (localPlayerIndex !== null && gameState?.currentPlayerIndex === localPlayerIndex);
 
+  // Engine-verified set of locations whose mission the acting player could
+  // complete right now (powers READY badges on the track).
+  const storeCanCompleteMissionAt = useGameStore((s) => s.canCompleteMission);
+  const completableLocations = isMyTurn && gameState && !gameState.gameOver
+    ? [1, 2, 3, 4, 5, 6].filter(loc => storeCanCompleteMissionAt(loc))
+    : [];
+
   // The player whose perspective we display (always local player in online, else current turn player)
   const localPlayer = isOnlineGame && localPlayerIndex !== null && players[localPlayerIndex]
     ? players[localPlayerIndex]
@@ -2989,6 +2996,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                   onMove={move}
                   onViewMission={(tm) => viewMission(tm.mission)}
                   compact
+                  completableLocations={completableLocations}
                 />
               </div>
             </div>
@@ -3177,56 +3185,28 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
             />
           )}
 
-          {/* Top row: Hand (left) | Market (center-right) - z-20 so buy buttons float above space track */}
-          <div className="flex-none flex items-start px-4 py-2 relative z-20">
-            {/* Hand Cards - fanned like cards held in hand */}
-            <ScaledSection scale={scales.hand} fixedWidth={600} fixedHeight={340} origin="top left" className="flex-none ml-2">
-              <HandDisplay
-                cards={localPlayer.hand}
-                player={localPlayer}
-                onPlayCard={playCardWithChoice}
-                onInstallCard={(card, system) => installCard(card.instanceId, system)}
-                onClearHazard={(card) => clearHazard(card.instanceId)}
-                onViewCard={viewCard}
-                layout="horizontal"
-                isMyTurn={isMyTurn}
-              />
-            </ScaledSection>
-
-            {/* Spacer to push market toward center-right but not to edge */}
-            <div className="flex-1" />
-
-            {/* Market Pyramid - positioned with generous margin from right edge */}
-            <ScaledSection scale={scales.market} origin="top right" className="flex-none mr-32">
-              <PyramidMarket
-                marketStacks={gameState.marketStacks}
-                currentPlayer={localPlayer}
-                onBuyCard={buyCard}
-                onBuyAndInstall={buyAndInstall}
-                onViewCard={viewCard}
-                onRevealStack={revealMarketStack}
-                fameMarket={gameState.fameMarket}
-                fameMarketEnabled={gameState.fameMarketEnabled}
-                onBuyFameCard={buyFameCard}
-              />
-            </ScaledSection>
-          </div>
-
-          {/* Space Track with Missions - Slightly right of center */}
-          <section className="flex-1 flex items-center justify-center px-4 pl-16 min-h-0 overflow-hidden">
-            <ScaledSection scale={scales.spaceTrack} origin="center center">
+          {/* Space Track with Missions — THE CENTERPIECE. Auto-fits the space
+              between the fame track and the ship console, so it can never be
+              clipped. (The market lives behind the Market button's overlay.) */}
+          <section className="flex-1 px-4 min-h-0 overflow-hidden">
+            <AutoFitSection maxScale={scales.spaceTrack}>
               <SpaceTrack
                 state={gameState}
                 currentPlayerId={currentPlayer.id}
                 viewer={localPlayer}
                 onMove={move}
                 onViewMission={(tm) => viewMission(tm.mission)}
+                completableLocations={completableLocations}
               />
-            </ScaledSection>
+            </AutoFitSection>
           </section>
 
-          {/* Deck, Played & Discard - Bottom left */}
-          <div className="absolute bottom-20 left-4 z-10 flex items-end gap-3">
+          {/* SHIP CONSOLE — the digital player mat: piles | system gauges+installs+abilities | hand.
+              Laid out at its natural width, then auto-scaled to fit the window. */}
+          <div className="flex-none relative z-20 border-t border-amber-900/30 bg-slate-950/60">
+          <AutoFitSection sizeToContent maxScale={1}>
+          <div className="flex items-end gap-3 px-4 py-2 w-max">
+          <div className="flex-none flex items-end gap-3">
             {/* Deck pile */}
             <div className="flex flex-col items-center">
               <div className="relative">
@@ -3303,6 +3283,37 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
             </div>
           </div>
 
+          {/* The four system gauges with installs + abilities, mat-style */}
+          <div className="flex-none grid grid-cols-4 gap-2 items-start self-center" style={{ width: 1040 }}>
+            {(['weapons', 'computers', 'engines', 'logistics'] as const).map(sys => (
+              <ExpandedSystemPanel
+                key={sys}
+                system={sys}
+                player={localPlayer}
+                isCurrentPlayer={isMyTurn}
+                onActivate={(idx) => activateSystem(sys as SystemType, idx)}
+                allPlayers={gameState.players}
+              />
+            ))}
+          </div>
+
+          {/* Hand, fanned at the right of the console */}
+          <ScaledSection scale={scales.hand * 0.75} fixedWidth={600} fixedHeight={340} origin="top left" className="flex-none">
+            <HandDisplay
+              cards={localPlayer.hand}
+              player={localPlayer}
+              onPlayCard={playCardWithChoice}
+              onInstallCard={(card, system) => installCard(card.instanceId, system)}
+              onClearHazard={(card) => clearHazard(card.instanceId)}
+              onViewCard={viewCard}
+              layout="horizontal"
+              isMyTurn={isMyTurn}
+            />
+          </ScaledSection>
+          </div>
+          </AutoFitSection>
+          </div>
+
           {/* Action Bar at bottom */}
           <footer className="flex-none">
             <ActionBar isMyTurn={isMyTurn} />
@@ -3375,46 +3386,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
             </div>
           </div>
 
-          {/* Ship Systems - Each with its own row showing abilities */}
-          <div className="flex-none p-3 space-y-2">
-            <h3 className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-2">Ship Systems</h3>
-
-            {/* Weapons */}
-            <ExpandedSystemPanel
-              system="weapons"
-              player={localPlayer}
-              isCurrentPlayer={isMyTurn}
-              onActivate={(idx) => activateSystem('weapons' as SystemType, idx)}
-              allPlayers={gameState.players}
-            />
-
-            {/* Computers */}
-            <ExpandedSystemPanel
-              system="computers"
-              player={localPlayer}
-              isCurrentPlayer={isMyTurn}
-              onActivate={(idx) => activateSystem('computers' as SystemType, idx)}
-              allPlayers={gameState.players}
-            />
-
-            {/* Engines */}
-            <ExpandedSystemPanel
-              system="engines"
-              player={localPlayer}
-              isCurrentPlayer={isMyTurn}
-              onActivate={(idx) => activateSystem('engines' as SystemType, idx)}
-              allPlayers={gameState.players}
-            />
-
-            {/* Logistics */}
-            <ExpandedSystemPanel
-              system="logistics"
-              player={localPlayer}
-              isCurrentPlayer={isMyTurn}
-              onActivate={(idx) => activateSystem('logistics' as SystemType, idx)}
-              allPlayers={gameState.players}
-            />
-          </div>
+          {/* Ship systems now live in the SHIP CONSOLE band under the track. */}
 
           {/* Completed Missions & Trophies */}
           {(localPlayer.completedMissions.length > 0 || localPlayer.trophies.length > 0) && (
