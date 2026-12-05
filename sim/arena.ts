@@ -10,12 +10,23 @@
  * including all hazard gating, affordability, location checks, etc.
  *
  * Usage:
- *   npx tsx sim/arena.ts init [cap1,cap2,...]      # new game (default: veteran,tycoon)
- *   npx tsx sim/arena.ts view                       # show current player's POV + legal menu
+ *   npx tsx sim/arena.ts init [cap1,cap2,...] [--seed N]   # new game (default: veteran,tycoon)
+ *   npx tsx sim/arena.ts view                       # current player's POV + public-events digest + legal menu
  *   npx tsx sim/arena.ts act <index> [opts]         # apply menu choice #index
  *   npx tsx sim/arena.ts do <step> [<step> ...]     # intent steps (grammar below)
+ *   npx tsx sim/arena.ts log [N]                    # last N public log entries (default 25)
  *   npx tsx sim/arena.ts auto [N]                   # auto-play N decisions (validation)
  *   npx tsx sim/arena.ts state                      # dump raw saved state path
+ *
+ * Variance control: `--seed N` makes setup deterministic AND persists the PRNG
+ * stream (sim/.arena/rng.json), so seed + action sequence replays exactly. For a
+ * MIRRORED PAIR, re-init with the captain list reversed and the same seed: the
+ * board (markets, missions, hazard order) is identical, only the seats swap.
+ * Legality probes never consume the stream. Unseeded init = Math.random as before.
+ *
+ * Information model: `view` opens with a "SINCE YOUR LAST VIEW" digest of the
+ * engine log (the public multiplayer log: buys, completions, hazards, reveals) so
+ * an agent sees what opponents did between its turns — same info a human has.
  *
  * act options:
  *   --alloc w=2,c=1,e=0,l=0   # required for PLAY_CARD of a powerChoice card (sum must match)
@@ -70,6 +81,42 @@ const __dirname = path.dirname(__filename);
 const DIR = path.join(__dirname, '.arena');
 const STATE_FILE = path.join(DIR, 'state.json');
 const TRANSCRIPT_FILE = path.join(DIR, 'transcript.jsonl');
+const RNG_FILE = path.join(DIR, 'rng.json');
+const SEEN_FILE = path.join(DIR, 'seen.json');
+
+// ─── Seeded RNG (variance control) ───────────────────────────────────────────
+// `init --seed N` makes setup deterministic (market stacks, mission layout, deck
+// shuffles) and persists the PRNG stream across CLI calls, so the same seed + the
+// same action sequence replays the same game. Mirrored pair = same seed, captains
+// swapped: identical board, seats reversed. Only REAL dispatches consume the
+// stream — trial-dispatch legality probes keep using Math.random, so how many
+// moves get enumerated can never shift the game's randomness.
+
+function mulberry32Next(s: number): { v: number; s: number } {
+  const t = (s + 0x6D2B79F5) >>> 0;
+  let r = t;
+  r = Math.imul(r ^ (r >>> 15), r | 1);
+  r ^= r + Math.imul(r ^ (r >>> 7), r | 61);
+  return { v: ((r ^ (r >>> 14)) >>> 0) / 4294967296, s: t };
+}
+
+function readRng(): { seed: number; state: number } | null {
+  try { return JSON.parse(fs.readFileSync(RNG_FILE, 'utf-8')); } catch { return null; }
+}
+
+/** Run fn with Math.random swapped for the persisted seeded stream (no-op when unseeded). */
+function withRng<T>(fn: () => T): T {
+  const rng = readRng();
+  if (!rng) return fn();
+  const orig = Math.random;
+  let s = rng.state >>> 0;
+  Math.random = () => { const n = mulberry32Next(s); s = n.s; return n.v; };
+  try { return fn(); }
+  finally {
+    Math.random = orig;
+    fs.writeFileSync(RNG_FILE, JSON.stringify({ seed: rng.seed, state: s }));
+  }
+}
 
 // Experiment toggles (sim/.arena/config.json). revealMissions: show all board missions'
 // full details in `view` even before they're visited (tests the "blindness" lever).
@@ -658,12 +705,13 @@ function missionLine(m: MissionInstance): string {
   return `"${m.title}" [${m.zone}] need ${req} → +${m.fame} fame, ${m.rewardType}: ${m.reward}`;
 }
 
-function renderPOV(state: GameState, player: Player, moves: Move[]): string {
+function renderPOV(state: GameState, player: Player, moves: Move[], digest: string[] = []): string {
   const cfg = readConfig();
   const L: string[] = [];
   L.push('═══════════════════════════════════════════════════════════════');
   L.push(`TURN ${state.turn} · phase ${state.phase} · ${player.name}'s decision  (victory at 25 fame)`);
   L.push('═══════════════════════════════════════════════════════════════');
+  if (digest.length) { L.push(...digest); L.push(''); }
 
   // Self
   L.push(`YOU: ${player.name} [${player.captain.name}] — ${player.captain.effect}`);
@@ -802,7 +850,9 @@ function getFlag(args: string[], name: string): string | undefined {
 }
 
 function cmdInit(args: string[]) {
-  const capArg = args[0];
+  const seedStr = getFlag(args, '--seed');
+  const positional = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--seed');
+  const capArg = positional[0];
   let capIds: string[];
   if (capArg) {
     capIds = capArg.split(',').map(s => s.trim());
@@ -814,12 +864,59 @@ function cmdInit(args: string[]) {
     if (!captain) { console.error(`Unknown captain "${id}". Options: ${CAPTAINS.map(c => c.id).join(', ')}`); process.exit(1); }
     return { name: `P${i + 1}_${captain!.name}`, captain: captain! };
   });
-  const engine = new GameEngine(players);
-  saveState(engine.getState());
   ensureDir();
-  fs.writeFileSync(TRANSCRIPT_FILE, '');
-  console.log(`Initialized game: ${players.map(p => p.name).join(' vs ')}`);
+  // Seed the RNG stream BEFORE construction so setup shuffles come from it; an
+  // unseeded init clears any old stream so it doesn't leak into the new game.
+  if (seedStr !== undefined) {
+    const seed = parseInt(seedStr, 10);
+    if (Number.isNaN(seed)) { console.error(`--seed must be an integer (got "${seedStr}")`); process.exit(1); }
+    fs.writeFileSync(RNG_FILE, JSON.stringify({ seed, state: seed >>> 0 }));
+  } else if (fs.existsSync(RNG_FILE)) {
+    fs.unlinkSync(RNG_FILE);
+  }
+  const engine = withRng(() => new GameEngine(players));
+  saveState(engine.getState());
+  // Every player has "seen" the setup log; digests start from each one's first look.
+  const seen0: Record<string, number> = {};
+  for (const p of engine.getState().players) seen0[p.name] = engine.getState().log.length;
+  fs.writeFileSync(SEEN_FILE, JSON.stringify(seen0));
+  fs.writeFileSync(TRANSCRIPT_FILE, JSON.stringify({
+    meta: 'init', captains: capIds, seed: seedStr !== undefined ? parseInt(seedStr, 10) : null, at: new Date().toISOString(),
+  }) + '\n');
+  console.log(`Initialized game: ${players.map(p => p.name).join(' vs ')}${seedStr !== undefined ? `  (seed ${seedStr} — mirror with: init ${[...capIds].reverse().join(',')} --seed ${seedStr})` : ''}`);
   cmdView();
+}
+
+// ─── Public-events digest ─────────────────────────────────────────────────────
+// The engine log is the multiplayer-shared (public) log, so every entry is fair
+// information for every player. `view` shows what landed in it since this
+// player's previous view — buys, completions, hazards, reveals by opponents —
+// the same picture a human at the table has. `log [N]` browses it manually.
+
+function readSeen(): Record<string, number> {
+  try { return JSON.parse(fs.readFileSync(SEEN_FILE, 'utf-8')); } catch { return {}; }
+}
+
+function digestFor(state: GameState, playerName: string): string[] {
+  const seen = readSeen();
+  const from = seen[playerName] ?? 0;
+  const fresh = state.log.slice(from);
+  seen[playerName] = state.log.length;
+  ensureDir();
+  fs.writeFileSync(SEEN_FILE, JSON.stringify(seen));
+  if (fresh.length === 0) return [];
+  const CAP = 40;
+  const shown = fresh.slice(-CAP);
+  const L: string[] = ['  📰 SINCE YOUR LAST VIEW (public log):'];
+  if (fresh.length > CAP) L.push(`    … ${fresh.length - CAP} earlier events truncated (see: log ${fresh.length})`);
+  for (const l of shown) L.push(`    [T${l.turn}] ${l.message}`);
+  return L;
+}
+
+function cmdLog(args: string[]) {
+  const n = parseInt(args[0], 10) || 25;
+  const state = loadEngine().getState();
+  for (const l of state.log.slice(-n)) console.log(`[T${l.turn}] ${l.message}`);
 }
 
 function cmdView() {
@@ -828,7 +925,7 @@ function cmdView() {
   if (state.gameOver) { printGameOver(state); return; }
   const player = state.players[state.currentPlayerIndex];
   const moves = enumerate(state, player);
-  console.log(renderPOV(state, player, moves));
+  console.log(renderPOV(state, player, moves, digestFor(state, player.name)));
 }
 
 function cmdAct(args: string[]) {
@@ -869,7 +966,7 @@ function cmdAct(args: string[]) {
     action = { type: 'RESOLVE_PENDING', choice: alloc } as any;
   }
 
-  const ok = engine.dispatch(action);
+  const ok = withRng(() => engine.dispatch(action));
   if (!ok) { console.error(`Engine REJECTED action: ${JSON.stringify(action)}. (State unchanged.)`); process.exit(1); }
 
   const newState = engine.getState();
@@ -954,7 +1051,7 @@ function cmdAuto(args: string[]) {
     }
     endsInARow = action.type === 'END_TURN' ? endsInARow + 1 : 0;
     const turnBefore = state.turn;
-    const ok = engine.dispatch(action);
+    const ok = withRng(() => engine.dispatch(action));
     decisions++;
     if (!ok) {
       console.error(`STUCK: engine rejected ${JSON.stringify(action)} at turn ${state.turn}, phase ${state.phase}, pending ${state.pendingAction?.type ?? 'none'}`);
@@ -1266,13 +1363,13 @@ function cmdDo(steps: string[]) {
     if (!action) continue;
     const actorIndex = state.currentPlayerIndex;
     const logBefore = engine.getState().log.length;
-    const ok = engine.dispatch(action);
+    const ok = withRng(() => engine.dispatch(action));
     if (!ok) {
       console.error(`  ✗ step rejected: ${step}  (${rejectReason(state, player, action)})`);
       console.error(`  (batch halted — remaining steps skipped; review and re-issue, ending with "end")`);
       break;
     }
-    const needsPlayer = resolvePendings(engine, hint, actorIndex, reallocHint, action.type);
+    const needsPlayer = withRng(() => resolvePendings(engine, hint, actorIndex, reallocHint, action.type));
     if (needsPlayer) {
       const pend = engine.getState().pendingAction!;
       console.log(`  ⏸ YOUR CHOICE (${pend.type}) — remaining steps skipped.`);
@@ -1305,7 +1402,8 @@ switch (cmd) {
   case 'act': cmdAct(rest); break;
   case 'auto': cmdAuto(rest); break;
   case 'do': cmdDo(rest); break;
+  case 'log': cmdLog(rest); break;
   case 'state': console.log(STATE_FILE); break;
   default:
-    console.log('Commands: init [caps] | view | act <index> [--alloc][--system][--note] | auto [N] | state');
+    console.log('Commands: init [caps] [--seed N] | view | act <index> [--alloc][--system][--note] | do <steps> | log [N] | auto [N] | state');
 }
