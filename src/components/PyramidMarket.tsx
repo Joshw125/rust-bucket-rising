@@ -3,11 +3,12 @@
 // Market cards arranged in pyramid: Tier 3 top, Tier 2 middle, Tier 1 bottom
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import type { MarketStacks, MarketStackInfo, CardInstance, Player, SystemType, ActionCard, FameMarket } from '@shared/types';
 import { CardStack, CardBack, Card } from './Card';
+import { AutoFitSection } from './ScaledSection';
 import { SYSTEMS, SYSTEM_CONFIG, STATION_ICONS } from '@shared/data/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -739,8 +740,9 @@ export function PyramidMarket({
 // Wraps PyramidMarket in a stall frame with a docked/undocked status line.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function MarketDock(props: PyramidMarketProps) {
-  const { currentPlayer } = props;
+export function MarketDock(props: PyramidMarketProps & { onZoom?: () => void }) {
+  const { onZoom, ...marketProps } = props;
+  const { currentPlayer } = marketProps;
   const loc = currentPlayer.location;
   const docked = loc === 1 || loc === 3 || loc === 5;
 
@@ -758,23 +760,96 @@ export function MarketDock(props: PyramidMarketProps) {
         )}>
           STATION MARKET
         </span>
-        {docked ? (
-          <span className="font-display text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded px-2 py-0.5 whitespace-nowrap">
-            DOCKED AT STATION {loc} · {currentPlayer.credits} CREDITS
-          </span>
-        ) : (
-          <span className="text-[11px] text-slate-500 whitespace-nowrap">
-            Buy cards at stations 1 · 3 · 5
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {docked ? (
+            <span className="font-display text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded px-2 py-0.5 whitespace-nowrap">
+              DOCKED AT STATION {loc} · {currentPlayer.credits} CREDITS
+            </span>
+          ) : (
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
+              Buy cards at stations 1 · 3 · 5
+            </span>
+          )}
+          {onZoom && (
+            <button
+              className="px-2 py-0.5 rounded border border-slate-600 bg-slate-800/80 hover:bg-slate-700 hover:border-amber-500/50 text-slate-300 text-[11px] font-semibold transition-colors whitespace-nowrap"
+              onClick={onZoom}
+              title="Open the market full-screen"
+            >
+              🔍 Zoom
+            </button>
+          )}
+        </div>
       </div>
 
-      <PyramidMarket {...props} />
+      <PyramidMarket {...marketProps} />
 
       {/* Reserved space so hover buy buttons on the bottom row stay inside
           the auto-fit bounds instead of clipping at the section edge. */}
       <div className="h-10" />
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Market Zoom Modal — the market full-screen, auto-scaled UP to fill the
+// window so cards are actually readable. Same interactions as the dock.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function MarketZoomModal(props: PyramidMarketProps & { isOpen: boolean; onClose: () => void }) {
+  const { isOpen, onClose, ...marketProps } = props;
+  const { currentPlayer } = marketProps;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  // z-30: above the board, below ViewerModal (z-40) and the stack browser
+  // (z-50) so card zoom / browse opened from here draw on top.
+  return createPortal(
+    <div className="fixed inset-0 z-30 bg-black/85 flex flex-col" onClick={onClose}>
+      {/* Header */}
+      <div
+        className="flex-none flex items-center justify-between px-6 py-3 border-b border-amber-600/30 bg-slate-950/80"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span className="font-display font-bold tracking-widest text-amber-400 text-xl">
+          STATION MARKET
+        </span>
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-slate-400">
+            Credits: <span className="text-amber-400 font-bold">{currentPlayer.credits}</span>
+            {currentPlayer.buyDiscount > 0 && (
+              <span className="text-green-400 ml-2">-{currentPlayer.buyDiscount} discount</span>
+            )}
+          </span>
+          <button
+            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors"
+            onClick={onClose}
+            title="Close (Esc)"
+          >
+            ✕
+          </button>
+        </div>
+      </div>
+
+      {/* Market, scaled up to fill the remaining space */}
+      <div className="flex-1 min-h-0">
+        <AutoFitSection maxScale={2.5}>
+          <div className="pb-16 px-8" onClick={(e) => e.stopPropagation()}>
+            <PyramidMarket {...marketProps} />
+          </div>
+        </AutoFitSection>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

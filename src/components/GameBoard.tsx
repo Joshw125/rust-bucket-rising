@@ -15,8 +15,7 @@ import { SpaceTrack } from './SpaceTrack';
 import { ExpandedSystemPanel } from './PlayerStatsBar';
 import { HandDisplay } from './HandDisplay';
 import { OpponentBar, getShipImagePath } from './OpponentBar';
-import { PyramidMarket, MarketDock } from './PyramidMarket';
-import { MarketOverlay } from './MarketDisplay';
+import { PyramidMarket, MarketDock, MarketZoomModal } from './PyramidMarket';
 import { Card, MissionCard, CardBack } from './Card';
 import { ScaledSection, AutoFitSection } from './ScaledSection';
 import { ScaleSettingsPanel } from './ScaleSettingsPanel';
@@ -3216,6 +3215,7 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
                   fameMarket={gameState.fameMarket}
                   fameMarketEnabled={gameState.fameMarketEnabled}
                   onBuyFameCard={buyFameCard}
+                  onZoom={toggleMarket}
                   compact
                 />
                 <SpaceTrack
@@ -3453,8 +3453,8 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
         </aside>
       </div>
 
-      {/* Market Overlay */}
-      <MarketOverlay
+      {/* Full-screen zoomed market (footer Market button + dock 🔍 Zoom) */}
+      <MarketZoomModal
         isOpen={showMarket}
         onClose={toggleMarket}
         marketStacks={gameState.marketStacks}
@@ -3462,6 +3462,10 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
         onBuyCard={buyCard}
         onBuyAndInstall={buyAndInstall}
         onViewCard={viewCard}
+        onRevealStack={revealMarketStack}
+        fameMarket={gameState.fameMarket}
+        fameMarketEnabled={gameState.fameMarketEnabled}
+        onBuyFameCard={buyFameCard}
       />
 
       {/* Power choice modal */}
