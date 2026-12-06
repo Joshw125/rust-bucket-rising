@@ -586,4 +586,11 @@ export const useGameLog = () => {
   return gameState?.log ?? [];
 };
 
+// Dev-only debugging handle: lets the browser console (and automated
+// playtesters) inspect live game state without React DevTools.
+// Never available in production builds.
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).rbrStore = useGameStore;
+}
+
 export default useGameStore;
