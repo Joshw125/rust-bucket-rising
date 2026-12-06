@@ -15,7 +15,7 @@ import type {
   PowerState,
 } from '../types/index.js';
 
-import { SYSTEMS, SYSTEM_CONFIG } from '../data/constants.js';
+import { SYSTEMS, SYSTEM_CONFIG, abilityUseLocked } from '../data/constants.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -1011,8 +1011,9 @@ export class AIEngine {
       const config = SYSTEM_CONFIG[system];
 
       for (let abilityIdx = 0; abilityIdx < config.abilities.length; abilityIdx++) {
-        // Skip if already used this turn
-        if (player.usedSystemAbilities[system][abilityIdx]) continue;
+        // Skip if the once-per-turn rule locks it (Pirate Weapons and the
+        // Broker's double-activate are exempt — same gate as the engine)
+        if (abilityUseLocked(player, system, abilityIdx)) continue;
 
         const ability = config.abilities[abilityIdx];
         if (player.currentPower[system] < ability.cost) continue;
@@ -1118,6 +1119,11 @@ export class AIEngine {
   }
 
   private canCompleteMission(player: Player, mission: MissionInstance): boolean {
+    // v4: the Pirate can NEVER complete missions. Without this mirror of the
+    // engine rule the scorer proposes COMPLETE_MISSION (score 100+), the engine
+    // rejects it, and the AI turn loop re-picks it forever — a permanent hang.
+    if (player.captain.ability.pirate) return false;
+
     // Corrupted Nav Chip: missions blocked entirely while this is in hand.
     if (this.playerHasActiveHazard(player, 'corrupted-nav-chip')) return false;
 

@@ -12,6 +12,8 @@ import {
   getTotalPower,
 } from './GameEngine.js';
 import { CAPTAINS, getCaptainById } from '../data/captains.js';
+import { AIEngine } from './AIEngine.js';
+import { abilityUseLocked } from '../data/constants.js';
 import { TIER_1_CARDS, TIER_2_CARDS, TIER_3_CARDS, ALL_ACTION_CARDS, STARTING_CARDS, HAZARD_CARDS } from '../data/cards.js';
 import type { ActionCard, CardInstance, Captain } from '../types/index.js';
 
@@ -947,5 +949,103 @@ describe('Dec 2026 captains & cards', () => {
     state.players[1].location = 4;
     engine['replaceMission'](4);
     expect(state.trackMissions[4]?.revealed).toBe(true);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Dec 2026 fresh-eyes playtest regressions: Pirate AI hang + ability gating
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('abilityUseLocked (shared engine/UI gate)', () => {
+  it('locks a used ability for a normal captain, not an unused one', () => {
+    const engine = newGame(['navigator', 'scrapper']);
+    const nav = engine.getPlayer(0)!;
+    expect(abilityUseLocked(nav, 'computers', 0)).toBe(false);
+    nav.usedSystemAbilities.computers[0] = true;
+    expect(abilityUseLocked(nav, 'computers', 0)).toBe(true);
+  });
+
+  it('never locks the Pirate out of Weapons abilities', () => {
+    const engine = newGame(['pirate', 'scrapper']);
+    const pirate = engine.getPlayer(0)!;
+    pirate.usedSystemAbilities.weapons[0] = true;
+    pirate.usedSystemAbilities.weapons[1] = true;
+    expect(abilityUseLocked(pirate, 'weapons', 0)).toBe(false);
+    expect(abilityUseLocked(pirate, 'weapons', 1)).toBe(false);
+    // ...but his non-Weapons abilities lock normally
+    pirate.usedSystemAbilities.engines[0] = true;
+    expect(abilityUseLocked(pirate, 'engines', 0)).toBe(true);
+  });
+
+  it('leaves a used ability open while the Broker double-activate is unspent', () => {
+    const engine = newGame(['broker', 'scrapper']);
+    const broker = engine.getPlayer(0)!;
+    broker.usedSystemAbilities.computers[0] = true;
+    expect(abilityUseLocked(broker, 'computers', 0)).toBe(false);
+    broker.usedCaptainAbility = true;
+    expect(abilityUseLocked(broker, 'computers', 0)).toBe(true);
+  });
+});
+
+describe('Pirate AI (playtest hang regression)', () => {
+  function runAITurn(engine: GameEngine, ai: AIEngine, playerId: number): { ended: boolean; proposed: string[] } {
+    const proposed: string[] = [];
+    let lastRejected = '';
+    let streak = 0;
+    for (let step = 0; step < 300; step++) {
+      const state = engine.getState();
+      if (state.gameOver) return { ended: true, proposed };
+      const current = state.players[state.currentPlayerIndex];
+      if (current.id !== playerId) return { ended: true, proposed };
+      const action = ai.decideAction(state, current);
+      expect(action, 'decideAction must not return null mid-turn').not.toBeNull();
+      proposed.push(action!.type);
+      const json = JSON.stringify(action);
+      const ok = engine.dispatch(action!);
+      if (!ok && json === lastRejected) {
+        streak++;
+        expect(streak, `AI livelock: engine keeps rejecting ${json}`).toBeLessThan(3);
+      } else {
+        streak = ok ? 0 : 1;
+        lastRejected = ok ? '' : json;
+      }
+    }
+    return { ended: false, proposed };
+  }
+
+  it('never proposes COMPLETE_MISSION and finishes its turn (the game 2 hang)', () => {
+    const engine = newGame(['veteran', 'pirate']);
+    const ai = new AIEngine('aggressive');
+    engine.dispatch({ type: 'END_TURN' }); // over to the pirate
+    const { ended, proposed } = runAITurn(engine, ai, 1);
+    expect(ended).toBe(true);
+    expect(proposed).not.toContain('COMPLETE_MISSION');
+  });
+
+  it('finishes its turn while holding a hazard (Static Overload, as in the playtest)', () => {
+    const engine = newGame(['veteran', 'pirate']);
+    const pirate = engine.getPlayer(1)!;
+    const overload = HAZARD_CARDS.find(h => h.id === 'static-overload')!;
+    pirate.hand.push(createCardInstance(overload));
+    pirate.hazardsInDeck += 1;
+    const ai = new AIEngine('aggressive');
+    engine.dispatch({ type: 'END_TURN' });
+    const { ended, proposed } = runAITurn(engine, ai, 1);
+    expect(ended).toBe(true);
+    expect(proposed).not.toContain('COMPLETE_MISSION');
+  });
+
+  it('scorer re-proposes the unlimited Weapons give after it has been used this turn', () => {
+    const engine = newGame(['pirate', 'scrapper']);
+    const pirate = engine.getPlayer(0)!;
+    const target = engine.getPlayer(1)!;
+    target.location = pirate.location;
+    pirate.currentPower.weapons = 6;
+    pirate.usedSystemAbilities.weapons[0] = true; // already used once
+    const ai = new AIEngine('aggressive');
+    const scored = (ai as any).scoreSystemAbilities(engine.getState(), pirate);
+    const giveAgain = scored.find((s: any) =>
+      s.action.type === 'ACTIVATE_SYSTEM' && s.action.system === 'weapons' && s.action.abilityIndex === 0);
+    expect(giveAgain).toBeDefined();
   });
 });

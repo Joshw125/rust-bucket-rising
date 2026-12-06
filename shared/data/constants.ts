@@ -2,7 +2,7 @@
 // RUST BUCKET RISING - Game Constants
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import type { SystemConfig, SystemType } from '../types/index.js';
+import type { Player, SystemConfig, SystemType } from '../types/index.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Game Settings
@@ -130,6 +130,26 @@ export const SYSTEM_CONFIG: Record<SystemType, SystemConfig> = {
     ],
   },
 };
+
+/**
+ * Whether the once-per-turn rule locks this ability right now. Single source of
+ * truth for engine validation AND UI button gating — the exemptions (Pirate's
+ * unlimited Weapons, the Broker's unspent double-activate) must agree on both
+ * sides or the client greys out buttons the engine would accept.
+ */
+export function abilityUseLocked(player: Player, system: SystemType, abilityIndex: number): boolean {
+  if (!player.usedSystemAbilities?.[system]?.[abilityIndex]) return false;
+  // v4: the Pirate's Weapons abilities have NO once-per-turn limit
+  if (system === 'weapons' && player.captain.ability.pirate) return false;
+  // Broker: one ability may be used twice per turn (if the slot is unspent)
+  if (player.captain.ability.doubleActivate && !player.usedCaptainAbility) return false;
+  return true;
+}
+
+/** Per-ability lock states for one system, for UI button rows. */
+export function lockedSystemAbilities(player: Player, system: SystemType): boolean[] {
+  return SYSTEM_CONFIG[system].abilities.map((_, idx) => abilityUseLocked(player, system, idx));
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Market Configuration

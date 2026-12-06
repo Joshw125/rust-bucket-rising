@@ -29,6 +29,7 @@ import {
   SYSTEMS,
   ZONE_MAP,
   SYSTEM_CONFIG,
+  abilityUseLocked,
 } from '../data/constants.js';
 
 import { STARTING_CARDS, TIER_1_CARDS, TIER_2_CARDS, TIER_3_CARDS, HAZARD_CARDS, FAME_CARDS } from '../data/cards.js';
@@ -3431,17 +3432,9 @@ export class GameEngine {
     const abilities = SYSTEM_CONFIG[system].abilities;
     if (abilityIndex >= abilities.length) return false;
 
-    // Check if already used this turn (each ability can only be used once per turn)
-    // v4: the Pirate's Weapons abilities have NO once-per-turn limit.
-    const pirateUnlimited = system === 'weapons' && player.captain.ability.pirate;
-    if (player.usedSystemAbilities[system][abilityIndex] && !pirateUnlimited) {
-      // Broker captain ability: can use one ability twice per turn
-      if (player.captain.ability.doubleActivate && !player.usedCaptainAbility) {
-        // Allow it - will mark captain ability as used in activateSystem
-      } else {
-        return false;
-      }
-    }
+    // Once-per-turn gate. The exemptions (Pirate's unlimited Weapons, Broker's
+    // double-activate) live in abilityUseLocked, shared with the client UI.
+    if (abilityUseLocked(player, system, abilityIndex)) return false;
 
     // v4: passing a hazard from hand requires actually holding one
     if (abilities[abilityIndex].effect === 'passHazardFromHand' &&

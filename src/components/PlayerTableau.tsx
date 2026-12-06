@@ -5,7 +5,7 @@
 
 import { clsx } from 'clsx';
 import type { Player, SystemType, CardInstance, MissionInstance } from '@shared/types';
-import { SYSTEM_CONFIG, MAX_POWER, TABLEAU_POSITIONS, VICTORY_THRESHOLD } from '@shared/data/constants';
+import { SYSTEM_CONFIG, MAX_POWER, TABLEAU_POSITIONS, VICTORY_THRESHOLD, abilityUseLocked } from '@shared/data/constants';
 
 // Position type for overlay styling
 interface OverlayPosition {
@@ -175,7 +175,6 @@ function SystemOverlay({
 }: SystemOverlayProps) {
   const config = SYSTEM_CONFIG[system];
   const currentPower = player.currentPower[system];
-  const usedAbilities = player.usedSystemAbilities?.[system] ?? [];
   const installation = player.installations[system];
   const gearInstallation = player.gearInstallations?.[system];
 
@@ -205,7 +204,7 @@ function SystemOverlay({
       {/* Abilities */}
       <div className="flex flex-col gap-0.5">
         {config.abilities.map((ability, idx) => {
-          const isUsed = usedAbilities[idx] ?? false;
+          const isUsed = abilityUseLocked(player, system, idx);
           const canActivate = isCurrentPlayer && currentPower >= ability.cost && !isUsed;
 
           return (

@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { motion } from 'framer-motion';
 import type { Player, SystemType, CardInstance, MissionInstance, ActionCard, InstallActivatedAbility } from '@shared/types';
-import { SYSTEMS, SYSTEM_CONFIG, MAX_POWER } from '@shared/data/constants';
+import { SYSTEMS, SYSTEM_CONFIG, MAX_POWER, abilityUseLocked } from '@shared/data/constants';
 import { Card, MissionCard } from './Card';
 import { ReallocateModal } from './ReallocateModal';
 import { useGameStore } from '@/hooks';
@@ -131,7 +131,6 @@ function SystemPanel({ system, player, isCurrentPlayer, onActivate }: SystemPane
   const config = SYSTEM_CONFIG[system];
   const engine = useGameStore((s) => s.engine);
   const currentPower = player.currentPower[system];
-  const usedAbilities = player.usedSystemAbilities?.[system] ?? [];
 
   return (
     <div
@@ -155,7 +154,7 @@ function SystemPanel({ system, player, isCurrentPlayer, onActivate }: SystemPane
       {/* Ability buttons */}
       <div className="flex gap-1 mt-1">
         {config.abilities.map((ability, idx) => {
-          const isUsed = usedAbilities[idx] ?? false;
+          const isUsed = abilityUseLocked(player, system, idx);
           const cost = engine ? engine.getAbilityCost(player, system, idx) : ability.cost;
           const description = ability.upgradedDescription && playerHasAbilityUpgrade(player, system, idx)
             ? ability.upgradedDescription
@@ -490,7 +489,6 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
   const config = SYSTEM_CONFIG[system];
   const engine = useGameStore((s) => s.engine);
   const currentPower = player.currentPower[system];
-  const usedAbilities = player.usedSystemAbilities?.[system] ?? [];
 
   // Get installed card and gear for this system
   const installedCard = player.installations[system];
@@ -607,7 +605,7 @@ export function ExpandedSystemPanel({ system, player, isCurrentPlayer, onActivat
       {/* Abilities list - each on its own row */}
       <div className="divide-y divide-slate-800">
         {config.abilities.map((ability, idx) => {
-          const isUsed = usedAbilities[idx] ?? false;
+          const isUsed = abilityUseLocked(player, system, idx);
           // Effective cost from the engine (Weapons Core discount, Scrambled
           // Controls surcharge); falls back to SYSTEM_CONFIG base cost.
           const cost = engine ? engine.getAbilityCost(player, system, idx) : ability.cost;

@@ -119,6 +119,11 @@ const AI_DELAYS = {
   fast: 300,
 };
 
+// AI watchdog bookkeeping: tracks consecutive engine rejections of the same
+// proposed action so a scorer/engine disagreement can't hang the game.
+let aiRejectStreak = 0;
+let aiLastRejectedAction = '';
+
 export const useGameStore = create<GameStore>()(
   immer((set, get) => ({
     // Initial state
@@ -299,7 +304,28 @@ export const useGameStore = create<GameStore>()(
 
       if (action) {
         // Execute the action
-        engine.dispatch(action);
+        const accepted = engine.dispatch(action);
+
+        // Watchdog: if the engine keeps rejecting the same proposed action, the
+        // decide→dispatch loop would spin forever ("AI is thinking…" hang — the
+        // fresh-eyes playtest lost a game to it). Force the turn to end instead.
+        const actionJson = JSON.stringify(action);
+        if (!accepted && actionJson === aiLastRejectedAction) {
+          aiRejectStreak++;
+        } else {
+          aiRejectStreak = accepted ? 0 : 1;
+          aiLastRejectedAction = accepted ? '' : actionJson;
+        }
+        if (aiRejectStreak >= 3) {
+          console.warn('AI watchdog: engine rejected the same AI action 3 times — forcing END_TURN', action);
+          aiRejectStreak = 0;
+          aiLastRejectedAction = '';
+          if (engine.getState().pendingAction) {
+            engine.dispatch({ type: 'RESOLVE_PENDING', choice: null } as GameAction);
+          }
+          engine.dispatch({ type: 'END_TURN' } as GameAction);
+        }
+
         set((state) => {
           state.gameState = cloneGameState(engine.getState());
           state.isAIThinking = false;
@@ -318,8 +344,25 @@ export const useGameStore = create<GameStore>()(
           }
         }
       } else {
-        // No action means AI is done
+        // decideAction returned null. If the turn somehow didn't end (a decide
+        // bug), ending it beats leaving the game stuck on the AI's turn.
+        if (!engine.getState().gameOver) {
+          const stillMe = engine.getState().players[engine.getState().currentPlayerIndex];
+          if (stillMe.isAI && stillMe.id === currentPlayer.id) {
+            console.warn('AI watchdog: decideAction returned null mid-turn — forcing END_TURN');
+            if (engine.getState().pendingAction) {
+              engine.dispatch({ type: 'RESOLVE_PENDING', choice: null } as GameAction);
+            }
+            engine.dispatch({ type: 'END_TURN' } as GameAction);
+            const after = engine.getState();
+            const next = after.players[after.currentPlayerIndex];
+            if (!after.gameOver && next.isAI) {
+              setTimeout(() => get().processAITurn(), AI_DELAYS[aiSpeed]);
+            }
+          }
+        }
         set((state) => {
+          state.gameState = engine ? cloneGameState(engine.getState()) : state.gameState;
           state.isAIThinking = false;
         });
       }

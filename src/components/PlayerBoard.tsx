@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { clsx } from 'clsx';
 import type { Player, SystemType, CardInstance, ActionCard, MissionInstance, HazardCard } from '@shared/types';
 import { Card } from './Card';
-import { SYSTEM_CONFIG, MAX_POWER, SYSTEMS } from '@shared/data/constants';
+import { SYSTEM_CONFIG, MAX_POWER, SYSTEMS, lockedSystemAbilities } from '@shared/data/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -449,7 +449,7 @@ export function PlayerBoard({
               starting={player.startingPower.weapons}
               installation={player.installations.weapons}
               gearInstallation={player.gearInstallations?.weapons ?? null}
-              usedAbilities={player.usedSystemAbilities?.weapons ?? [false, false]}
+              usedAbilities={lockedSystemAbilities(player, 'weapons')}
               onActivate={(idx) => onActivateSystem?.('weapons', idx)}
               onViewInstallation={onViewCard}
               isCurrentPlayer={isCurrentPlayer}
@@ -460,7 +460,7 @@ export function PlayerBoard({
               starting={player.startingPower.engines}
               installation={player.installations.engines}
               gearInstallation={player.gearInstallations?.engines ?? null}
-              usedAbilities={player.usedSystemAbilities?.engines ?? [false]}
+              usedAbilities={lockedSystemAbilities(player, 'engines')}
               onActivate={(idx) => onActivateSystem?.('engines', idx)}
               onViewInstallation={onViewCard}
               isCurrentPlayer={isCurrentPlayer}
@@ -521,7 +521,7 @@ export function PlayerBoard({
               starting={player.startingPower.computers}
               installation={player.installations.computers}
               gearInstallation={player.gearInstallations?.computers ?? null}
-              usedAbilities={player.usedSystemAbilities?.computers ?? [false, false]}
+              usedAbilities={lockedSystemAbilities(player, 'computers')}
               onActivate={(idx) => onActivateSystem?.('computers', idx)}
               onViewInstallation={onViewCard}
               isCurrentPlayer={isCurrentPlayer}
@@ -532,7 +532,7 @@ export function PlayerBoard({
               starting={player.startingPower.logistics}
               installation={player.installations.logistics}
               gearInstallation={player.gearInstallations?.logistics ?? null}
-              usedAbilities={player.usedSystemAbilities?.logistics ?? [false, false]}
+              usedAbilities={lockedSystemAbilities(player, 'logistics')}
               onActivate={(idx) => onActivateSystem?.('logistics', idx)}
               onViewInstallation={onViewCard}
               isCurrentPlayer={isCurrentPlayer}
