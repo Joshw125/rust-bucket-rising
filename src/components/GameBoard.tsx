@@ -15,7 +15,7 @@ import { SpaceTrack } from './SpaceTrack';
 import { ExpandedSystemPanel } from './PlayerStatsBar';
 import { HandDisplay } from './HandDisplay';
 import { OpponentBar, getShipImagePath } from './OpponentBar';
-import { PyramidMarket } from './PyramidMarket';
+import { PyramidMarket, MarketDock } from './PyramidMarket';
 import { MarketOverlay } from './MarketDisplay';
 import { Card, MissionCard, CardBack } from './Card';
 import { ScaledSection, AutoFitSection } from './ScaledSection';
@@ -28,7 +28,7 @@ import { FameTrack } from './FameTrack';
 import { ActionButtonWithTooltip } from './ActionTooltip';
 import { ReallocateModal } from './ReallocateModal';
 import { PLAYER_COLORS } from './SpaceTrack';
-import type { SystemType, MissionInstance, CardInstance, Player, Captain } from '@shared/types';
+import type { SystemType, MissionInstance, CardInstance, Player, Captain, ActionCard } from '@shared/types';
 import { useState, useCallback, useEffect, useRef, createContext, useContext } from 'react';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -262,6 +262,19 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
   const missionRevealed = trackMission?.revealed;
   const meetsMissionRequirements = storeCanCompleteMission();
 
+  // At a station with at least one revealed, affordable top card → the Market
+  // button lights up as a buy prompt
+  const stationLoc = currentPlayer.location;
+  const canBuyAtCurrentStation = isMyTurn
+    && (stationLoc === 1 || stationLoc === 3 || stationLoc === 5)
+    && gameState.marketStacks[stationLoc].some(stack => {
+      if (!stack.revealed || stack.cards.length === 0) return false;
+      const top = stack.cards[stack.cards.length - 1];
+      if (top.type !== 'action') return false;
+      const cost = Math.max(0, (top as ActionCard & { instanceId: string }).cost - currentPlayer.buyDiscount);
+      return currentPlayer.credits >= cost;
+    });
+
   // v4 Remote Ops: complete revealed missions at ADJACENT locations
   const hasRemoteOps = (['weapons', 'computers', 'engines', 'logistics'] as const).some(sys => {
     const install = currentPlayer.installations[sys];
@@ -396,13 +409,15 @@ function ActionBar({ isMyTurn = true }: { isMyTurn?: boolean }) {
         </button>
       ))}
 
-      {/* Market */}
+      {/* Market — glows when standing at a station with something affordable */}
       <button
         className={clsx(
           'px-4 py-2 rounded-lg font-display font-semibold transition-all',
           showMarket
             ? 'bg-amber-500 text-slate-900 shadow-lg shadow-amber-500/20'
-            : 'bg-slate-700/50 hover:bg-slate-600 text-slate-200',
+            : canBuyAtCurrentStation
+              ? 'bg-amber-600/90 hover:bg-amber-500 text-slate-900 shadow-lg shadow-amber-500/25 animate-pulse-subtle'
+              : 'bg-slate-700/50 hover:bg-slate-600 text-slate-200',
         )}
         onClick={toggleMarket}
       >
@@ -3185,19 +3200,33 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
             />
           )}
 
-          {/* Space Track with Missions — THE CENTERPIECE. Auto-fits the space
-              between the fame track and the ship console, so it can never be
-              clipped. (The market lives behind the Market button's overlay.) */}
+          {/* TABLE SURFACE — market stalls + space track laid out side by side
+              and auto-fit together, so the market is a visible piece of the
+              board instead of hiding behind the Market button. */}
           <section className="flex-1 px-4 min-h-0 overflow-hidden">
             <AutoFitSection maxScale={scales.spaceTrack}>
-              <SpaceTrack
-                state={gameState}
-                currentPlayerId={currentPlayer.id}
-                viewer={localPlayer}
-                onMove={move}
-                onViewMission={(tm) => viewMission(tm.mission)}
-                completableLocations={completableLocations}
-              />
+              <div className="flex items-center gap-8 w-max">
+                <MarketDock
+                  marketStacks={gameState.marketStacks}
+                  currentPlayer={localPlayer}
+                  onBuyCard={buyCard}
+                  onBuyAndInstall={buyAndInstall}
+                  onViewCard={viewCard}
+                  onRevealStack={revealMarketStack}
+                  fameMarket={gameState.fameMarket}
+                  fameMarketEnabled={gameState.fameMarketEnabled}
+                  onBuyFameCard={buyFameCard}
+                  compact
+                />
+                <SpaceTrack
+                  state={gameState}
+                  currentPlayerId={currentPlayer.id}
+                  viewer={localPlayer}
+                  onMove={move}
+                  onViewMission={(tm) => viewMission(tm.mission)}
+                  completableLocations={completableLocations}
+                />
+              </div>
             </AutoFitSection>
           </section>
 

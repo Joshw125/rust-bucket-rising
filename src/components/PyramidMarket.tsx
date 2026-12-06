@@ -411,6 +411,20 @@ function MarketStackComponent({
           onClick={() => onViewCard?.(topCard)}
         />
 
+        {/* Price tag — always visible, lit amber when buyable right now */}
+        {isAction && (
+          <div className={clsx(
+            'absolute -top-1.5 -left-1.5 z-10 px-1.5 py-0.5 rounded text-[10px] font-bold border shadow-md',
+            canBuy
+              ? 'bg-amber-400 text-slate-950 border-amber-200'
+              : canShopHere
+                ? 'bg-slate-900/95 text-red-400 border-red-900/70'
+                : 'bg-slate-900/95 text-slate-400 border-slate-600/60',
+          )}>
+            ${buyCost}
+          </div>
+        )}
+
         {/* Stack count - positioned relative to card */}
         <div className="absolute -bottom-1 -right-1 bg-slate-900 text-amber-400 text-xs font-bold px-1.5 py-0.5 rounded border border-amber-600/50">
           {cards.length}
@@ -716,6 +730,50 @@ export function PyramidMarket({
           onClose={() => setBrowsingStack(null)}
         />
       )}
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Market Dock — the market as a visible piece of the table (desktop board).
+// Wraps PyramidMarket in a stall frame with a docked/undocked status line.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function MarketDock(props: PyramidMarketProps) {
+  const { currentPlayer } = props;
+  const loc = currentPlayer.location;
+  const docked = loc === 1 || loc === 3 || loc === 5;
+
+  return (
+    <div className={clsx(
+      'relative rounded-xl border px-4 pt-2 pb-2 transition-colors duration-300',
+      docked
+        ? 'border-amber-500/50 bg-slate-950/60 shadow-lg shadow-amber-500/10'
+        : 'border-slate-700/50 bg-slate-950/40',
+    )}>
+      <div className="flex items-center justify-between gap-6 px-1">
+        <span className={clsx(
+          'font-display font-bold tracking-widest text-sm',
+          docked ? 'text-amber-400' : 'text-slate-500',
+        )}>
+          STATION MARKET
+        </span>
+        {docked ? (
+          <span className="font-display text-[11px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/40 rounded px-2 py-0.5 whitespace-nowrap">
+            DOCKED AT STATION {loc} · {currentPlayer.credits} CREDITS
+          </span>
+        ) : (
+          <span className="text-[11px] text-slate-500 whitespace-nowrap">
+            Buy cards at stations 1 · 3 · 5
+          </span>
+        )}
+      </div>
+
+      <PyramidMarket {...props} />
+
+      {/* Reserved space so hover buy buttons on the bottom row stay inside
+          the auto-fit bounds instead of clipping at the section edge. */}
+      <div className="h-10" />
     </div>
   );
 }
