@@ -9,6 +9,7 @@ export {
   useIsGameOver,
   useWinner,
   useGameLog,
+  useLastRejection,
 } from './useGameStore';
 
 export {

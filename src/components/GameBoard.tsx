@@ -23,6 +23,7 @@ import { MobileTabBar } from './MobileTabBar';
 import { MobileActionBar } from './MobileActionBar';
 import { AnimationOverlay } from './AnimationOverlay';
 import { GameLogPanel } from './GameLogPanel';
+import { GameToasts } from './GameToasts';
 import { FameTrack } from './FameTrack';
 import { ActionButtonWithTooltip } from './ActionTooltip';
 import { ReallocateModal } from './ReallocateModal';
@@ -3537,6 +3538,9 @@ export function GameBoard({ isOnlineGame = false, localPlayerIndex = null }: Gam
 
       {/* Game Log Panel - always visible in bottom-right */}
       <GameLogPanel />
+
+      {/* Transient event toasts: hazard deliveries/effects + rejected actions */}
+      <GameToasts />
 
       {/* Opponent Tableau Viewer */}
       {viewingOpponent && (

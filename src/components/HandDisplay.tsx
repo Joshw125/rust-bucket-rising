@@ -9,7 +9,8 @@ import { motion } from 'framer-motion';
 import type { CardInstance, Player, SystemType, ActionCard, HazardCard } from '@shared/types';
 import { STARTING_CARDS } from '@shared/data/cards';
 import { Card } from './Card';
-import { SYSTEMS, SYSTEM_CONFIG } from '@shared/data/constants';
+import { InstallPicker } from './InstallPicker';
+import { SYSTEMS } from '@shared/data/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -304,37 +305,27 @@ function HandCard({
                   : 'bg-slate-600 text-slate-400 cursor-not-allowed',
               )}
               disabled={!canAffordInstall}
+              title={canAffordInstall
+                ? 'Choose a system to install this card to'
+                : `Install costs $${Math.max(0, installCost)} — you have $${player.credits}`}
               onClick={(e) => {
                 e.stopPropagation();
                 if (canAffordInstall) setShowInstallMenu(!showInstallMenu);
               }}
             >
-              🔧 Install (${Math.max(0, installCost)})
+              🔧 Install (${Math.max(0, installCost)}) ▾
             </button>
 
-            {/* System selection dropdown */}
+            {/* System selection picker */}
             {showInstallMenu && canAffordInstall && (
-              <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 flex flex-col bg-slate-800 rounded border border-slate-600 shadow-xl overflow-hidden z-50">
-                {SYSTEMS.map(sys => {
-                  const config = SYSTEM_CONFIG[sys];
-                  return (
-                    <button
-                      key={sys}
-                      className={clsx(
-                        'px-4 py-2.5 text-sm font-semibold hover:bg-slate-700 transition-colors capitalize whitespace-nowrap',
-                        config.textClass,
-                      )}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onInstallCard(card, sys);
-                        setShowInstallMenu(false);
-                      }}
-                    >
-                      → {config.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <InstallPicker
+                player={player}
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50"
+                onPick={(sys) => {
+                  onInstallCard(card, sys);
+                  setShowInstallMenu(false);
+                }}
+              />
             )}
           </div>
         )}
@@ -476,36 +467,27 @@ function VerticalHandCard({
                     : 'bg-slate-600 text-slate-400',
                 )}
                 disabled={!canAffordInstall}
+                title={canAffordInstall
+                  ? `Install ($${Math.max(0, installCost)}) — choose a system`
+                  : `Install costs $${Math.max(0, installCost)} — you have $${player.credits}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (canAffordInstall) setShowInstallMenu(!showInstallMenu);
                 }}
               >
-                🔧
+                🔧▾
               </button>
 
               {showInstallMenu && canAffordInstall && (
-                <div className="absolute right-full top-0 mr-1 flex flex-col bg-slate-800 rounded border border-slate-600 shadow-xl overflow-hidden z-50">
-                  {SYSTEMS.map(sys => {
-                    const config = SYSTEM_CONFIG[sys];
-                    return (
-                      <button
-                        key={sys}
-                        className={clsx(
-                          'px-3 py-1.5 text-xs font-semibold hover:bg-slate-700 transition-colors whitespace-nowrap',
-                          config.textClass,
-                        )}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onInstallCard(card, sys);
-                          setShowInstallMenu(false);
-                        }}
-                      >
-                        {config.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <InstallPicker
+                  player={player}
+                  compact
+                  className="absolute right-full top-0 mr-1 z-50"
+                  onPick={(sys) => {
+                    onInstallCard(card, sys);
+                    setShowInstallMenu(false);
+                  }}
+                />
               )}
             </div>
           )}

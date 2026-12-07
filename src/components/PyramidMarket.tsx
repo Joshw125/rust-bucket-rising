@@ -8,8 +8,9 @@ import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import type { MarketStacks, MarketStackInfo, CardInstance, Player, SystemType, ActionCard, FameMarket } from '@shared/types';
 import { CardStack, CardBack, Card } from './Card';
+import { InstallPicker } from './InstallPicker';
 import { AutoFitSection } from './ScaledSection';
-import { SYSTEMS, SYSTEM_CONFIG, STATION_ICONS } from '@shared/data/constants';
+import { STATION_ICONS } from '@shared/data/constants';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Types
@@ -76,6 +77,9 @@ function FameCardPanel({
         )}
         onClick={() => canAfford && onBuyFameCard?.()}
         disabled={!canAfford}
+        title={canAfford
+          ? undefined
+          : `Costs $${slot.card.cost} — you have $${currentPlayer.credits}`}
       >
         Buy ${slot.card.cost}
       </button>
@@ -168,6 +172,9 @@ function StackBrowserModal({
                     setShowInstallMenu(false);
                   }
                 }}
+                title={cardAffordable
+                  ? undefined
+                  : `Costs $${cardCost} — you have $${currentPlayer.credits}`}
               >
                 <Card card={card} size="large" />
                 {/* Cost badge */}
@@ -207,6 +214,11 @@ function StackBrowserModal({
                   }
                 }}
                 disabled={!canBuy}
+                title={canBuy
+                  ? undefined
+                  : !isAtStation
+                    ? 'You must be at this station to buy'
+                    : `Costs $${buyCost} — you have $${currentPlayer.credits}`}
               >
                 Buy {selectedCard?.title} (${buyCost})
               </button>
@@ -226,31 +238,24 @@ function StackBrowserModal({
                       }
                     }}
                     disabled={!canBuyAndInstall}
+                    title={canBuyAndInstall
+                      ? 'Choose a system to install this card to'
+                      : !isAtStation
+                        ? 'You must be at this station to buy'
+                        : `Buy + install costs $${totalCost} — you have $${currentPlayer.credits}`}
                   >
-                    Buy + Install (${totalCost})
+                    Buy + Install (${totalCost}) ▾
                   </button>
 
                   {showInstallMenu && canBuyAndInstall && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 flex flex-col bg-slate-800 rounded border border-slate-600 shadow-xl overflow-hidden z-30">
-                      {SYSTEMS.map(sys => {
-                        const config = SYSTEM_CONFIG[sys];
-                        return (
-                          <button
-                            key={sys}
-                            className={clsx(
-                              'px-4 py-2 text-sm font-semibold hover:bg-slate-700 transition-colors whitespace-nowrap',
-                              config.textClass,
-                            )}
-                            onClick={() => {
-                              onBuyAndInstall(sys, selectedCardIndex);
-                              onClose();
-                            }}
-                          >
-                            Install to {config.name}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <InstallPicker
+                      player={currentPlayer}
+                      className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-30"
+                      onPick={(sys) => {
+                        onBuyAndInstall(sys, selectedCardIndex);
+                        onClose();
+                      }}
+                    />
                   )}
                 </div>
               )}
@@ -351,6 +356,11 @@ function MarketStackComponent({
           'relative flex flex-col items-center',
           canClickToReveal ? 'cursor-pointer' : 'opacity-50',
         )}
+        title={canClickToReveal
+          ? 'Click to browse this stack — it stays open for everyone'
+          : isAtStation
+            ? 'You already browsed a stack at this station this turn'
+            : 'Travel to this station to browse its market'}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onClick={() => {
@@ -369,7 +379,10 @@ function MarketStackComponent({
             {cards.length > 1 && (
               <div className="absolute top-0.5 left-0.5 w-full h-full rounded-lg bg-slate-800 border border-slate-700" />
             )}
-            <CardBack size={cardSize} />
+            {/* Pulsing ring makes "you can browse this" discoverable without hover */}
+            <div className={clsx(canClickToReveal && 'rounded-lg ring-2 ring-amber-400/80 animate-pulse')}>
+              <CardBack size={cardSize} />
+            </div>
           </div>
         </div>
 
@@ -378,11 +391,18 @@ function MarketStackComponent({
           {cards.length}
         </div>
 
-        {/* "Browse" hint when at station and can reveal */}
+        {/* Hover hint: browsable, or why not */}
         {isHovered && canClickToReveal && (
           <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 z-20">
             <span className="px-2 py-1 bg-amber-500 text-slate-900 text-xs font-bold rounded whitespace-nowrap">
               Click to Browse
+            </span>
+          </div>
+        )}
+        {isHovered && !canClickToReveal && isAtStation && (
+          <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 z-20">
+            <span className="px-2 py-1 bg-slate-700 text-slate-300 text-xs font-semibold rounded whitespace-nowrap">
+              1 browse per turn — already used
             </span>
           </div>
         )}
@@ -451,6 +471,9 @@ function MarketStackComponent({
               if (canBuy) onBuyCard?.();
             }}
             disabled={!canBuy}
+            title={canBuy
+              ? `Buy the top card for $${buyCost}`
+              : `Costs $${buyCost} — you have $${currentPlayer.credits}`}
           >
             Buy ${buyCost}
           </button>
@@ -470,33 +493,24 @@ function MarketStackComponent({
                   if (canBuyAndInstall) setShowInstallMenu(!showInstallMenu);
                 }}
                 disabled={!canBuyAndInstall}
+                title={canBuyAndInstall
+                  ? 'Choose a system to install this card to'
+                  : `Buy + install costs $${totalCost} — you have $${currentPlayer.credits}`}
               >
-                +Install ${totalCost}
+                +Install ${totalCost} ▾
               </button>
 
-              {/* System dropdown */}
+              {/* System picker */}
               {showInstallMenu && canBuyAndInstall && (
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 flex flex-col bg-slate-800 rounded border border-slate-600 shadow-xl overflow-hidden z-30">
-                  {SYSTEMS.map(sys => {
-                    const config = SYSTEM_CONFIG[sys];
-                    return (
-                      <button
-                        key={sys}
-                        className={clsx(
-                          'px-3 py-1.5 text-xs font-semibold hover:bg-slate-700 transition-colors whitespace-nowrap',
-                          config.textClass,
-                        )}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onBuyAndInstall?.(sys);
-                          setShowInstallMenu(false);
-                        }}
-                      >
-                        → {config.name}
-                      </button>
-                    );
-                  })}
-                </div>
+                <InstallPicker
+                  player={currentPlayer}
+                  compact
+                  className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-30"
+                  onPick={(sys) => {
+                    onBuyAndInstall?.(sys);
+                    setShowInstallMenu(false);
+                  }}
+                />
               )}
             </div>
           )}
@@ -742,9 +756,17 @@ export function PyramidMarket({
 
 export function MarketDock(props: PyramidMarketProps & { onZoom?: () => void }) {
   const { onZoom, ...marketProps } = props;
-  const { currentPlayer } = marketProps;
+  const { currentPlayer, marketStacks } = marketProps;
   const loc = currentPlayer.location;
   const docked = loc === 1 || loc === 3 || loc === 5;
+
+  // Nudge toward the once-per-turn stack browse — the market's core verb, and
+  // the one both fresh-eyes playtests never discovered on their own.
+  const browseAvailable =
+    docked &&
+    loc !== 1 &&
+    currentPlayer.revealedStacksThisTurn[loc as 3 | 5] === false &&
+    marketStacks[loc as 3 | 5].some((s) => !s.revealed && s.cards.length > 0);
 
   return (
     <div className={clsx(
@@ -781,6 +803,12 @@ export function MarketDock(props: PyramidMarketProps & { onZoom?: () => void }) 
           )}
         </div>
       </div>
+
+      {browseAvailable && (
+        <div className="text-center text-[11px] text-amber-300/90 pt-1">
+          ✦ You may browse one face-down stack here this turn — click a pulsing stack
+        </div>
+      )}
 
       <PyramidMarket {...marketProps} />
 

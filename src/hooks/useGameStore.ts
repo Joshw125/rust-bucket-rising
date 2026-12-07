@@ -44,6 +44,11 @@ export interface GameStore {
   isOnlineGame: boolean;
   onlineDispatch: ((action: GameAction) => void) | null;
 
+  // Set when the local engine refuses a human-initiated action, so the UI can
+  // say so instead of failing silently (fresh-eyes playtest: "dead buttons").
+  // id increments so repeated rejections of the same action re-trigger the toast.
+  lastRejection: { id: number; actionType: string } | null;
+
   // Optimistic pending indicator. Set true when the local player fires an
   // action in online mode; cleared when the server's state update arrives
   // (or after a short safety timeout). Drives the "syncing…" UI hint so
@@ -141,6 +146,7 @@ export const useGameStore = create<GameStore>()(
     isOnlineGame: false,
     onlineDispatch: null,
     isOnlineDispatchPending: false,
+    lastRejection: null,
 
     // Initialize a new local (hotseat/AI/offline) game
     initGame: (players, options) => {
@@ -262,6 +268,14 @@ export const useGameStore = create<GameStore>()(
       const result = engine.dispatch(action);
       set((state) => {
         state.gameState = cloneGameState(engine.getState());
+        // Surface refusals: everything reaching this path is human-initiated
+        // (AI turns dispatch on the engine directly in processAITurn).
+        if (!result) {
+          state.lastRejection = {
+            id: (state.lastRejection?.id ?? 0) + 1,
+            actionType: action.type,
+          };
+        }
       });
 
       const gameState = engine.getState();
@@ -585,6 +599,8 @@ export const useGameLog = () => {
   const gameState = useGameStore((state) => state.gameState);
   return gameState?.log ?? [];
 };
+
+export const useLastRejection = () => useGameStore((state) => state.lastRejection);
 
 // Dev-only debugging handle: lets the browser console (and automated
 // playtesters) inspect live game state without React DevTools.
