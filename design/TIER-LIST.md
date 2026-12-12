@@ -1,4 +1,4 @@
-# Rust Bucket Rising — Tier List (generated 2026-12-05)
+# Rust Bucket Rising — Tier List (generated 2026-12-12)
 
 Sources: static math over the data files, plus 37 archived reasoning playtest
 games (Claude seat-brains, Nov 2026 campaign) mined for buys/plays/completions, plus
@@ -9,18 +9,20 @@ balance change. Small-sample caveat: reasoning counts are directional, not stati
 
 | Captain | Record (W-G) | Avg placement | Notes |
 |---|---|---|---|
-| Wanderer | 5-6 | 1.17 | SWISS CHAMPION, 4-0 (25-17, 25-19, 25-24, 26-4). Reveal bonuses + deep rush = fastest 2p wins; the title fight (R4 vs Pirate) proved the engine beats aggro too — turn-1 Countermeasures install, never co-locate, 6 missions in 5 turns. Top captain-nerf candidate and now undeniable; shape is SIZE (+1⚡ per reveal instead of +2; the 2/turn cap already exists). |
+| Wanderer | 5-6 | 1.17 | SWISS CHAMPION, 4-0 (25-17, 25-19, 25-24, 26-4). Reveal bonuses + deep rush = fastest 2p wins; the title fight (R4 vs Pirate) proved the engine beats aggro too — turn-1 Countermeasures install, never co-locate, 6 missions in 5 turns. RULED (Dec 2026): NO nerf — slightly broken is acceptable (modeled on a real playtester); the counter is revealing missions first. Do not re-propose the +1⚡ trim. |
 | Broker | 3-6 | 1.50 | Double-activate + Merchant Escort trophy = 4cr/turn engine. Swiss R3: ceiling found — trophy engine + Refit Contract (buy-to-hand) + Market Insider (buy-anywhere) + Temporal Jump = buy-anything-play-it-now, 31-27 over Tycoon with 7/5/9-fame closing turns. The kit is real but rides on three specific cards. |
 | Engineer | 4-8 | 1.50 | Install engine compounds hard; auto-W income now steerable via prompts. Won the 4p blowout (33). Swiss R4: +7/+7/+7 turns off install income ("borderline degenerate" per its own brain), then won the campaign's first TIEBREAK game 26-26 — by holding the hazard it was given (most-hazards-held is the first tiebreak). |
-| Pirate | 3-6 | 1.50 | BY DESIGN unhinged (user ruling). Swiss 3-1 (27-12, 28-4, 26-9, then 4-26). The counter finally exists and it's "be strictly faster": the Wanderer held it to 4 fame (R4 title fight) via turn-1 Countermeasures + never co-locating — the Pirate needs hazards IN HAND for ranged 3⚡ gives and got none. vs slower captains the oppression stands: banked Cores = 1⚡ gives, 9-give turns = +14, hazard burial. 2p identity is binary; per-turn give-fame cap remains the lever if that binariness warps casual play. |
+| Pirate | 3-6 | 1.50 | BY DESIGN unhinged (user ruling). Swiss 3-1 (27-12, 28-4, 26-9, then 4-26). The counter finally exists and it's "be strictly faster": the Wanderer held it to 4 fame (R4 title fight) via turn-1 Countermeasures + never co-locating — the Pirate needs hazards IN HAND for ranged 3⚡ gives and got none. vs slower captains the oppression stands: banked Cores = 1⚡ gives, 9-give turns = +14, hazard burial. 2p identity is binary; per-turn give-fame cap remains the lever if that binariness warps casual play. RULED (Dec 2026): unchanged. A Dec 2026 human-vs-AI playtest also flagged that the Pirate's unlimited Weapons was dead in the UI (fixed, commit c540007) and that 2p vs a passive AI target is miserable for both sides. |
 | Veteran | 4-7 | 1.57 | Swiss 3-1 (2nd place). Give-refund aggro works as a hybrid; dormant vs blockers (blocked gives refund NOTHING — ruled in play). R4 showed the P1 version of its pattern: refuse the bare cross, then Arms Deal → give → Raider Ambush for +9 and cross at 32 — margin-crossing neutralized the Ranger's reply (+5 only). The captain is mid; the player pattern (deep chains + cross timing) is what wins. |
 | Navigator | 3-7 | 1.57 | Free move = reveal/snipe/deny tempo. First Swiss win in R4 (22-13 over Tycoon): free-move near/mid chaining at ~5 fame/turn with buy-trophy power income. Its losses are all the same shape — stranded power with no converter — which the Technologist mirror makes obvious. |
 | Technologist | 5-7 | 1.57 | Swiss 3-1 (3rd). Dual reallocation makes every mixed requirement reachable — R3: 3 counted miss→completion conversions including a game-winner; R4: converted stranded Computers into Raider Ambush and won 25-20 with a last-seat instant cross. Quietly the most consistent captain in the pool; the effect is invisible until you track it. |
 | Strategist | 2-5 | 1.60 | Won without using its kit — draw-filter rarely mattered; needs a look. Swiss R4: produced the exact historical +9 reply turn and still lost 26-26 on tiebreak — its kept Forbidden Artifact -2 was the whole margin. The textbook victim of both the laundering question and the hazards-held tiebreak. |
 | Daredevil | 2-6 | 1.83 | Swiss R1 (vs Pirate): the kit is REAL under fire — clears ran net-profitable; loses to hazard BLOAT. R2-R3: TWO WINS (27-26, 32-21) with ZERO career kit triggers — pure install-velocity + snipes + margin-managed crossing. The kit question is settled: vs passive tables the captain is blank; every seat-brain across 3 games converged on a self-activating hook (pull/clear hazards from deck or discard profitably). |
 | Ranger | 3-6 | 1.83 | Off-station income won in 2p; collapsed at 4p (linear income, stripped board). |
-| Tycoon | 2-9 | 1.89 | WOODEN SPOON: 0-4 Swiss, 2-9 campaign. Bank-3 alone is too slow; the structural problem surfaced in R4 — T2 stacks top out at 4cr, so the 5+/7+ purchase-fame thresholds need T3/L5 access that tempo captains deny. The bank bridges nothing. Buff candidates: bigger bank, or bank-to-fame conversion at game end. |
+| Tycoon | 2-9 | 1.89 | WOODEN SPOON: 0-4 Swiss, 2-9 campaign. Bank-3 alone is too slow; the structural problem surfaced in R4 — T2 stacks top out at 4cr, so the 5+/7+ purchase-fame thresholds need T3/L5 access that tempo captains deny. The bank bridges nothing. BUFF SHIPPED (Dec 2026): +1 credit at turn start, bank unchanged at 3 — no arena games on the new kit yet. |
 | Scrapper | 1-7 | 2.00 | Verdict AMENDED in R4: with an outlet actually on the board (Cargo Jettison finally appeared) the trash engine minted ~5cr/turn off 2⚡ — the kit is availability-gated, not weak. But R2-R3's two zero-outlet games stand: no other captain's kit can roll a blank at setup. Fix candidates unchanged: innate cheaper trash (2⚡), or a starting outlet card in place of one Supply Check. |
+| Mechanic | 0-0 | — | NEW (Dec 2026, experimental): starts with a Cargo Relay installed, paid for by a sum-4 array. No arena games yet. |
+| Quartermaster | 0-0 | — | NEW (Dec 2026, experimental): keep up to 2 cards at cleanup, draw up to 5 (selection, not card advantage). No arena games yet. |
 
 ## Missions (static fame-per-net-⚡ + reasoning completions)
 
@@ -40,7 +42,7 @@ missions are revealed from turn 1, so high counts there measure access, not stre
 | Asteroid Siege | deep | 6 | 7 | 2 | 1.20 | 5 (5) | A | gear: +2⚡. Receive a hazard: +1⚡.  |
 | Signal Boost | near | 2 | 3 | 1 | 1.00 | 28 (16) | B | gear: +1⚡.  |
 | Perimeter Patrol | near | 2 | 3 | 1 | 1.00 | 33 (13) | B | +1cr.  |
-| Forbidden Artifact | mid | 3 | 5 | 2 | 1.00 | 20 (12) | B | gear: +2⚡. Game end: -2 Fame if still installed. The -2-if-installed penalty is dodgeable by overwriting the gear slot (penalty laundering) — the rule call is now URGENT. Swiss R2: in all six games. R4: in four of six — laundered by both margin-crossers, kept by both closers (who shrugged it off) and by the Strategist, where the -2 LOST a 26-26 tiebreak game outright. Half the field treats the penalty as fake, half pays it at the worst moment. |
+| Forbidden Artifact | mid | 3 | 5 | 2 | 1.00 | 20 (12) | B | gear: +2⚡. Game end: -2 Fame if still installed. RULED (Dec 2026): overwrite "laundering" is INTENTIONAL — the gear is great as long as you dump it before game end. Campaign record for context: the -2-if-installed penalty is dodgeable by overwriting the gear slot. Swiss R2: in all six games. R4: in four of six — laundered by both margin-crossers, kept by both closers (who shrugged it off) and by the Strategist, where the -2 LOST a 26-26 tiebreak game outright. Half the field treats the penalty as fake, half pays it at the worst moment. |
 | Deep Void Courier | mid | 4 | 5 | 1 | 1.00 | 22 (11) | B | gear: +1⚡ and +1 Credit.  |
 | Silent Exchange | deep | 5 | 8 | 3 | 1.00 | 4 (3) | B | +3cr.  |
 | Relic Excavation | deep | 5 | 7 | 2 | 1.00 | 7 (3) | B | gear: +2⚡. 5th mission: +1 Fame. 5th-mission bonus rewards mission-rush archetypes; fine. |
@@ -94,6 +96,7 @@ overridden by campaign evidence where noted.
 | Scrap Furnace | 5 | 1 | 2.0* | * | 1.00 | 2(4) | 3(2) | A | Trash-cost power; pre-fix it paid without a trash (fixed). Chains with trash trophies. |
 | Bulk Contracts | 3 |  | 2.0 | * | 1.00 | 1(5) | 1(1) | A |  |
 | Overclocked Processor | 3 |  | 2.0 | * | 1.00 | 3(1) | 2(0) | A |  |
+| Stasis Locker | 5 | 1 | 2.0 | * | 1.00 | — | — | A | NEW (Dec 2026): T2 logistics 5cr / install 2, keep 1 card at cleanup; stacks with the Quartermaster. No arena games yet. |
 | Pursuit Drive | 3 |  | 1.9 | * | 0.97 | 0(2) | 0(1) | B |  |
 | Efficient Routing | 5 | 1 | 1.8* | * | 0.96 | 0(3) | 0(5) | B |  |
 | Refit Contract | 5 | 1 | 1.8* | * | 0.96 | 1(9) | 1(5) | B |  |
@@ -134,10 +137,10 @@ overridden by campaign evidence where noted.
 | Detonator Relay | 7 | 2 | * | * | 0.71 | 1(1) | — | C |  |
 | Echo Engine | 7 | 2 | * | * | 0.71 | 2(4) | — | C |  |
 | Contract Breach | 6 | 1 | 1.0* | 0.9 | 0.71 | 1(0) | — | C |  |
-| Temporal Jump | 8 | 2 | * | n/a | 0.63 | 4(0) | 3(0) | D | Decided two straight games pre-nerf; POST-NERF (3-card hand) it decided a FOURTH (Swiss R3 g6: bought remotely via Market Insider, to hand via Refit Contract, played same turn — double-turn cross from 19→24). Still the strongest card in the pool; next levers: cost 9-10, or "cannot be played the turn it is bought". |
+| Temporal Jump | 8 | 2 | * | n/a | 0.63 | 4(0) | 3(0) | D | Decided two straight games pre-nerf; POST-NERF (3-card hand) it decided a FOURTH (Swiss R3 g6: bought remotely via Market Insider, to hand via Refit Contract, played same turn — double-turn cross from 19→24). Still the strongest card in the pool. RULED (Dec 2026): NO second nerf — strong on purpose, buy-to-hand combo included; it rewards early deep scouting and still costs 8. |
 | Chain Reaction | 6 | 1 | * | * | 0.50 | 1(1) | 0(2) | D | Multi-give + ⚡ rider; any-location targeting per card text — confirm range is intended. |
 
-`*` = has special text beyond raw rates (see card). Starter cards: Supply Check ×6, Cheap Battery ×3, Basic Engines ×1 — Starter — 6 of the 10 opening cards. Repeatedly produced dead power-less hands (credits reset, so unspent Supply Checks do nothing); standing feedback is to cut the count.
+`*` = has special text beyond raw rates (see card). Starter cards: Supply Check ×6, Cheap Battery ×3, Basic Engines ×1 — Starter — 6 of the 10 opening cards. Repeatedly produced dead power-less hands (credits reset, so unspent Supply Checks do nothing); standing feedback is to cut the count — both Dec 2026 fresh-eyes playtests repeated it independently. No decision yet.
 
 ## Hazards
 

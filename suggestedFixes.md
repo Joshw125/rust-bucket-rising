@@ -1,5 +1,7 @@
 # Rust Bucket Rising - Suggested Fixes & Balance Changes
 
+> **Status (Dec 2026): historical (Feb 2026).** Nearly everything here was fixed or redesigned by the v4 migration (Nov 2026) — reactions, trophy passives and the hazard set all work. Kept as a record of the original audit; do not work from this list.
+
 **Compiled from analysis session — February 2026**
 **Last reviewed: February 25, 2026**
 

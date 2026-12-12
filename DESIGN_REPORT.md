@@ -1,5 +1,7 @@
 # Rust Bucket Rising: Design Report v2
 
+> **Status (Dec 2026): historical (Feb 2026).** Pre-dates the v4 ruleset, persistent power, the reasoning-arena campaign and the dropped game-show framing. The concentric-ring map idea lives on as `design/SEASON2.md` (unimplemented). Read for ideas, not for current rules.
+
 **Revised analysis incorporating playtester feedback and new design directions**
 
 ---

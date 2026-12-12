@@ -1,5 +1,7 @@
 # Card Rework — July 2026 (proposals for markup)
 
+> **Status (Dec 2026): superseded by `CARD-REWORK-V2.md` and then by the v4 ruleset.** Kept for the costing-framework reasoning. Check `shared/data/cards.ts` and the v4 sheet tabs for what actually shipped.
+
 Everything here is a **proposal**. Nothing is in the app or sheets until approved. Organized as:
 costing framework → the fiddliness rule → market card reworks → mission reworks → new-card menu →
 captain framework.

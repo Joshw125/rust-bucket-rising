@@ -1,5 +1,7 @@
 # Card Rework V2 — post-markup (July 2026)
 
+> **Status (Dec 2026): July 2026 proposal, largely absorbed into the v4 ruleset.** Where this doc and the live game differ, the live game wins. Notably the "raise anywhere to 4⚡" Weapons proposal in §2 was superseded: v4 Weapons is **2⚡ give at your location / 3⚡ pass a hazard FROM YOUR HAND to anyone** (ship-mat canon, user ruling Nov 2026).
+
 Supersedes `CARD-REWORK-2026-07.md` where they differ. ✅ = approved by Josh, unchanged from v1.
 Everything else here reflects the markup round.
 

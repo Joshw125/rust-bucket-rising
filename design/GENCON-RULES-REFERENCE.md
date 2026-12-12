@@ -1,4 +1,7 @@
-# RUST BUCKET RISING — Quick Rules Reference (GenCon playtest build)
+# RUST BUCKET RISING — Quick Rules Reference (live v4 ruleset)
+
+*Canonical one-page rules. The app + sheet implement these; the printed GenCon 2026 kit lags on a
+few card texts (see the divergence tracker in `CLAUDE.md`). Full rulebook: `RULEBOOK.md`.*
 
 *Win: reaching **25 Fame** triggers the game end — **finish the round**: the remaining players in
 turn order take their turns, then highest Fame wins. (If the last player in turn order triggers it,
@@ -24,6 +27,9 @@ the game ends after their turn.) Ties: most hazards held, then most missions, th
 | **Engines** | 1⚡: move 1 space — no once-per-turn limit | — |
 | **Logistics** | 1⚡: gain 1 credit | 3⚡: trash a card |
 
+*Once per ability per turn — except Engines' move, the Broker (one ability twice) and the Pirate
+(unlimited Weapons).*
+
 ## Moving & the board
 Moving 1 space costs 1 Engine power (or a free move). Stations at **1 / 3 / 5** sell Tier 1 / 2 / 3
 cards. Missions sit at every location — those at 2–6 are **face-down until someone visits**.
@@ -40,8 +46,12 @@ install them** — like gear, a new install's benefit kicks in immediately.
 ## Missions
 Be there, pay the printed power, gain the Fame and reward. **Gear rewards start working the turn
 you earn them** (take the benefit immediately, then every turn start). Completed missions are
-replaced at end of turn — one completion per location per turn.
+replaced at end of turn — one completion per location per turn. **The replacement arrives
+face-down unless a player is at that location** when it lands. Gear with an end-game penalty
+only bites if it is still installed.
 
 ## Hazards
 Given hazards go to your **discard** — they're active while in your **hand**. Clear one by paying
-its printed cost on your turn. **Game end: −1 Fame for every hazard still anywhere in your cards.**
+its printed cost on your turn. A player holding **Discount Countermeasures** may block one incoming
+hazard per turn by discarding a hand card — their choice to block or take it. **Game end: −1 Fame
+for every hazard still anywhere in your cards.**

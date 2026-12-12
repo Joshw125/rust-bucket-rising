@@ -1,5 +1,7 @@
 # RUST BUCKET RISING — "Season 2" Ruleset (Design Spec)
 
+> **Status (Dec 2026): design draft, NOT implemented.** The 1–6 line board remains the live game. Some Season 1 items listed as "unchanged" below have since moved: the live ruleset is v4 (see `CLAUDE.md`), captains number 14, and mission replacements now arrive face-down unless a player is present.
+
 **Status:** Design draft for review — NOT implemented. The current game ("Season 1", the 1–6 line
 board) is untouched and remains the shipping version. Season 2 is a distinct ruleset to be
 prototyped in the arena and A/B'd against Season 1 before any commitment.

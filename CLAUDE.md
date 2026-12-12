@@ -1,8 +1,13 @@
 # Rust Bucket Rising — Project Guide
 
 ## What This Is
-Competitive spacefaring deck-builder board game themed as a deadly game show (2-4 players) with online multiplayer.
-React 18 / TypeScript / Vite / Tailwind / Zustand / WebSocket server.
+Competitive spacefaring deck-builder board game about junk-heap ships (2-4 players) with online multiplayer.
+Tagline: "Fly junk. Get famous. Try not to die." React 18 / TypeScript / Vite / Tailwind / Zustand / WebSocket server.
+
+**Theme note (Dec 2026):** the old "deadly game show" framing is DROPPED. The identity is
+rust-bucket / salvage-yard / industrial. Never propose broadcast, announcer, "contestant" or
+scoreboard-as-marquee copy or visuals. (A few card/captain flavor lines still mention producers
+and ratings; those are print-parity text and get scrubbed with the next card-text pass.)
 
 - **Live**: https://rust-bucket-rising-client.onrender.com
 - **Server**: wss://rust-bucket-rising.onrender.com
@@ -25,6 +30,20 @@ React 18 / TypeScript / Vite / Tailwind / Zustand / WebSocket server.
 
 ### Server version health check
 `GET https://rust-bucket-rising.onrender.com/health` → returns `version: 5, ruleset: 'v4', architecture: 'server-authoritative'`. `version: 4` = pre-v4-ruleset build; `version: 2/3` = pre-Phase-2 migration.
+
+### Documentation map (what is live vs. historical)
+| Doc | Status |
+|---|---|
+| `CLAUDE.md` (this file) | **Live.** Project guide, rulings, divergence tracker. |
+| `README.md` | **Live.** Public overview, local dev, deploy. |
+| `RULEBOOK.md` | **Live.** Full player rulebook for the v4 live ruleset (rewritten Dec 2026). |
+| `design/GENCON-RULES-REFERENCE.md` | **Live.** One-page quick rules; `design/player-reference-card.html` is its print layout. |
+| `design/TIER-LIST.md` | **Generated** by `npx tsx sim/tierlist.ts` from the arena archives + curated flags in that script. Edit the script, not the .md. |
+| `sim/.arena/SWISS.md`, `sim/.arena/PRIMER.md` | **Live.** Reasoning-arena campaign record and the seat-brain primer. |
+| `design/FRESH-EYES-*.md` | Dec 2026 playtest reports, with a verification postscript (several "broken" claims were UI-discoverability, not engine bugs). |
+| `design/SEASON2.md`, `design/CARD-REWORK-*.md` | **Design drafts (July 2026).** Not implemented; parts superseded by v4 rulings (noted in their headers). |
+| `development_checkpoint.md` | **Historical** engineering log (Feb–Apr 2026 detail) with a Dec 2026 summary on top. |
+| `DESIGN_REPORT.md`, `brainstorm.md`, `suggestedFixes.md` | **Historical** (Feb 2026). Ideas only; most "fixes" landed long ago. |
 
 ## Google Sheets Integration
 
@@ -87,7 +106,10 @@ is the canonical rules summary.
 - **Fame law**: every card costing 5–6 credits awards 1 Fame on purchase; 7+ awards 2.
 - **Fame cards** (Sponsor Plug etc.) are a setup-toggle variant, default OFF (matches the physical GenCon build).
 - **Missions at locations 2-6 start hidden.** Only L1 is revealed at game start. Missions reveal when any player visits. **Replacements after completion arrive FACE-DOWN unless a player is at that location at end of the completing turn** (Dec 2026 ruling — previously replacements were always revealed). (A Nov 2026 experiment revealing L2 at setup was reverted — hidden ≠ unavailable, so it only added starting info that P1 acts on first, and it deleted an early Wanderer trigger.)
-- 25 Fame triggers the game end: **finish the round** (remaining players in turn order take their turns; if the last player triggers it the game ends after their turn — user ruling Nov 2026, engine implements this). Then the end-game hazard penalty applies: **-1 Fame per hazard still in deck** (1:1, not 1:3; docs briefly claimed the latter — they lied).
+- 25 Fame triggers the game end: **finish the round** (remaining players in turn order take their turns; if the last player triggers it the game ends after their turn — user ruling Nov 2026, engine implements this). Then the end-game hazard penalty applies: **-1 Fame per hazard still in deck** (1:1, not 1:3; docs briefly claimed the latter — they lied). Gear with an end-game penalty (Forbidden Artifact -2) applies only if STILL installed — overwriting the slot to dodge it is intentional design, not an exploit (user ruling Dec 2026).
+- **Tiebreaks** (engine order): most Fame → most hazards held → most missions completed → most credits. "Most hazards held" rewards the braver player and decided one Swiss game; flagged for design review, not changed.
+- **Cleanup keeps**: Quartermaster keeps up to 2 hand cards at cleanup, Stasis Locker install keeps 1; allowances stack; you then draw up to a 5-card hand (selection, not card advantage). `keepCards` pending.
+- **Discount Countermeasures block is the DEFENDER's choice** (`blockHazard` pending): pick the hand card to discard, or decline and take the hazard. Attacker riders (Pirate +2 Fame, Veteran +1⚡) fire only on completed gives.
 - Hazard copies: 3 for common (first 5), 1 for rare (last 5)
 
 ## Features (as of April 2026)
@@ -122,6 +144,23 @@ Endpoint: `GET /stats` returns the full aggregated payload as JSON.
 - Uncaught component render errors show a recoverable error screen instead of a blank page (`src/components/ErrorBoundary.tsx`)
 - Global toast (`src/components/Toast.tsx`) surfaces server ERROR messages on any screen, not just the lobby
 
+### Dec 2026 table UI + feedback pass
+Two fresh-eyes playtests (`design/FRESH-EYES-*.md`) concluded that installs and hazard delivery were
+"non-functional". Both were FALSE — the engine worked, the UI acknowledged nothing. Fixes:
+- **Tabletop layout**: ship-console band, pyramid market docked beside the space track, real v4 card art for every card, `MarketZoomModal` (full-screen transactional market — the old read-only slide-out is gone).
+- **`InstallPicker`**: one titled "Install to which system?" picker for hand install, buy+install and the stack browser, showing per-slot occupancy ("replaces Weapons Core"). The old unlabeled two-step dropdown read as a dead button.
+- **`GameToasts`**: top-center toasts for every hazard log event (gives, passes, blocks, effect ticks) — delivery used to land silently in the target's discard — plus a plain-language explanation whenever the local engine refuses a human action (`lastRejection` in `useGameStore`).
+- **Why-disabled tooltips** on buy / buy+install / install / fame-buy buttons; **stack-browse affordance** (pulsing ring on browsable stacks, dock hint, "browse used" chip).
+- **`abilityUseLocked`** (`shared/data/constants.ts`) is the single once-per-turn gate for engine validation AND all four ability-row UIs, so they cannot drift. It surfaces the Pirate's unlimited Weapons and the Broker double-activate, both of which the UI used to hide.
+- **`BlockHazardModal`** (defender picks the discard or declines), **`KeepCardsModal`** (Quartermaster / Stasis Locker), power-allocation window gains Reset + Undo-action (`RESTART_TURN`).
+- **`window.rbrStore`** (DEV builds only): the zustand store on the console for live-state inspection by humans and playtest agents.
+
+### Verifying playtest-agent bug reports
+Agents and humans both misread hover-gated two-step UI as "silent no-op". Before relaying a
+"broken" claim: reproduce it live (hover the card, then click), check `window.rbrStore.getState().gameState`,
+and remember that a refused action now explains itself in a toast. The remaining known false-positive
+pattern is the "▶ Click to Play" label on card images (only the hover button plays).
+
 ## AI Engine Caveats
 
 The AI is a **greedy scorer** (no lookahead). It's good enough to play legal games without infinite loops and produces directionally useful simulation data, but:
@@ -133,13 +172,16 @@ The AI is a **greedy scorer** (no lookahead). It's good enough to play legal gam
 **Conclusion from playtest:** for serious balance work you need a reasoning model (Claude-as-player) to stress test, not the algorithmic AI. The current AI is fine for "does the engine run end-to-end" and "does each card's effect fire" but not for "is Captain X strong against Captain Y."
 
 **Recent AI fixes (won't regress):**
+- **AI watchdog (Dec 2026)**: `processAITurn` forces END_TURN after 3 identical rejections or a null decision mid-turn, so a scorer/engine disagreement can never hang a game again ("AI is thinking… forever"). Root case: the Pirate AI kept proposing COMPLETE_MISSION, which the Pirate cannot do; `AIEngine.canCompleteMission` now mirrors that rule.
+- AI defenders auto-block with their cheapest card and AI Quartermasters auto-keep their priciest action cards, so sims stay decision-free.
 - Infinite dispatch loops on hazard-blocked actions (AI scored high, engine rejected, AI looped)
 - Hazard awareness in scorers (Thruster Jam, Corrupted Nav Chip, Failsafe Lockdown, Rogue AI Fragment, Corrosive Spores, Warrant Issued)
 - Deficit-aware power scoring (card giving `computers: 1` scores higher when that's exactly the gap)
 
 ## Testing
 ```bash
-npx vitest run    # 99 tests in GameEngine.test.ts (was 70 pre-migration)
+npx vitest run    # 160 tests: GameEngine.test.ts (core) + GameEngineV4.test.ts (v4 rules, Dec 2026 content, AI watchdog)
+npx tsc --noEmit  # client typecheck; `cd server && npx tsc --noEmit` for the server
 ```
 
 ## Deployment
@@ -147,7 +189,23 @@ Push to main → manually deploy both services from Render dashboard.
 - **Client**: static site, `rust-bucket-rising-client`
 - **Server**: Node.js web service, `rust-bucket-rising`
   - ⚠️ **Start Command** is `node dist/server/src/index.js` (NOT `dist/index.js` — that was pre-Phase-1 layout). If deploy fails with "cannot find module /dist/index.js", the Start Command in Render dashboard needs updating.
-- After deploy, verify `/health` returns `version: 4`.
+- After deploy, verify `/health` returns `version: 5, ruleset: 'v4'`.
+
+## Design rulings — Dec 2026 (override the Swiss close-out list)
+
+The reasoning-arena Swiss campaign (`sim/.arena/SWISS.md`, 37 games) produced a prioritized
+design list. The user ruled on it; these rulings stand until revisited:
+
+- **Wanderer: NO nerf.** Slightly broken is fine (like the Pirate); both are modeled on real playtesters. Counterplay is revealing missions first so it can't. Do not re-propose the +2⚡→+1⚡ trim.
+- **Temporal Jump: NO second nerf.** Meant to be strong, buy-to-hand combo included — it rewards scouting deep markets early and still costs 8.
+- **Forbidden Artifact overwrite-laundering is INTENTIONAL.** The gear is great *as long as you dump it before game end*. Not a bug.
+- **Pirate: unchanged.** Unhinged by design; the counter is "be strictly faster". No focus-fire cap.
+- **Tycoon buff SHIPPED**: +1 credit at turn start, bank stays 3.
+- **New captains SHIPPED**: Mechanic, Quartermaster (+ Stasis Locker card). Experimental; not in the printed kit.
+- **Mission replacements arrive face-down** unless a player is at that location at the end of the completing turn (SHIPPED).
+- **Still open**: Smuggler (buy from a lower-tier market / market-info kit), Foreman (installs cost 0 — "interesting, not broken since slots are capped"). **Salvager declined** — too situational; no captains designed purely as counters to other captains.
+- **Standing feedback, no decision yet**: starter deck is 60% Supply Check (dead early hands); Daredevil needs a self-activating hook; Scrapper's kit is outlet-availability-gated; Remote Ops / Market Insider are watch items; tiebreak "most hazards held" makes endgame clearing wrong.
+- **Data policy**: captain balance comes from reasoning-arena games only. Greedy-AI winrates measure AI fit and are for engine smoke tests.
 
 ## Known design/implementation mismatches (to fix)
 
@@ -157,6 +215,7 @@ Push to main → manually deploy both services from Render dashboard.
 - **v4 digital simplifications still to revisit** (engine auto-resolves choices the physical game gives the player): Discount Countermeasures' block reaction auto-fires, discarding the cheapest hand card; System Check gear's "at turn start" reallocate is a once-per-turn activated ability; Asteroid Siege's on-receive power goes to the gear's own system.
 - ~~Mission reward `credits: 1` "double-dips" on gear rewards~~ — **RULED INTENTIONAL (July 2026)**: a gear's benefit starts the turn you earn it — the completion payout is the *first tick* of the ongoing effect, which then recurs each turn start. Not a bug; do not "fix".
 - ~~Market installs fire their benefit immediately on install, not just at turn start~~ — **RULED INTENTIONAL (Nov 2026)**: same first-tick principle as mission gear, applied game-wide for simplicity ("benefits start the turn you get them"). `applyImmediateInstallBonus` is correct; do not "fix".
+- ~~Pirate's "no once-per-turn limit on Weapons" dead in the UI; Pirate AI hangs forever~~ — **FIXED (Dec 2026, commit c540007)**: shared `abilityUseLocked` gate + AI watchdog. See the Dec 2026 UI section.
 - ~~`cardIndex` in BUY_CARD / BUY_AND_INSTALL is unenforced~~ — **RULED INTENTIONAL (July 2026)**: looking through a stack grants access to buy ANY card in it. The engine was correct; the "top card only" rulebook claim was wrong. Not a bug; do not "fix".
 
 ## Post-GenCon balance changes (Nov 2026) — print divergence tracker

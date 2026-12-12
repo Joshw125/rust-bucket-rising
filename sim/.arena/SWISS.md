@@ -249,3 +249,27 @@ Tycoon 2-9 · Scrapper 1-7
 7. Tiebreak review: "most hazards held" made clearing wrong in the endgame
 8. Pirate: no change forced — the speed counter exists, but 2p oppression vs slow captains
    is confirmed; per-turn give-fame cap remains the lever if it warps casual play
+
+## Designer rulings on the close-out list (Dec 2026)
+
+The user reviewed the list above. Decisions, in the same numbering:
+
+1. **Wanderer — NO nerf.** Slightly broken is acceptable (like the Pirate); both are modeled on real
+   playtesters. Counterplay is revealing missions first. Do not re-propose the +2⚡→+1⚡ trim.
+2. **Forbidden Artifact — laundering is INTENTIONAL.** The gear is great as long as you dump it by game
+   end. Not a bug; no rule change.
+3. **Temporal Jump — NO second nerf.** Strong on purpose, buy-to-hand combo included; it rewards early
+   deep-market scouting and still costs 8.
+4. **Tycoon — BUFF SHIPPED** (commit 2fe0dfb): +1 credit at turn start, bank unchanged at 3.
+5. **Daredevil self-activating hook — open**, no design chosen yet.
+6. **Scrapper innate outlet — open.**
+7. **Tiebreak review — noted, unchanged** (most hazards held → most missions → most credits).
+8. **Pirate — unchanged**, by design.
+
+Also shipped in the same patch: new experimental captains **Mechanic** (starts with Cargo Relay
+installed, sum-4 array) and **Quartermaster** (keep up to 2 cards at cleanup), the **Stasis Locker**
+card, the Countermeasures block becoming the defender's real choice, and mission replacements
+arriving face-down unless a player is present. Captain ideas still on the table: Smuggler (lower-tier
+market access), Foreman (installs cost 0). Salvager was declined (too situational; no pure
+counter-captains). None of the new content has arena games yet — the next campaign should seed
+Mechanic, Quartermaster and the buffed Tycoon.

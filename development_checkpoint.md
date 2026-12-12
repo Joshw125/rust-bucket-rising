@@ -1,6 +1,38 @@
 # Rust Bucket Rising - Development Checkpoint
 
-**Last Updated:** April 18, 2026 — Server-authoritative migration, Simulation Lab, Analytics Dashboard, AI fixes, playtest feedback
+**Last Updated:** December 2026 — summary below; everything from "April 2026 Session Summary"
+down is a **historical engineering log** kept for archaeology. `CLAUDE.md` is the live project
+guide; read it first.
+
+## Dec 2026 state in one page
+
+- **Ruleset**: v4 (GenCon 2026 print) is fully implemented — engine, data, client, server, arena
+  (commit a325154, Nov 2026). The app + Google Sheet are the live ruleset; the printed kit lags.
+  Every divergence is a row in the tracker in `CLAUDE.md`.
+- **Power persists across turns** (June 2026); credits reset. Installs fire at turn start AND on
+  install; gear starts the turn you earn it. Weapons 2⚡ local give / 3⚡ pass from hand.
+- **Balance work moved to the reasoning arena** (`sim/arena.ts`, Claude seat-brains). 37 archived
+  games incl. a 4-round Swiss (`sim/.arena/SWISS.md`); the greedy AI is for engine smoke tests only.
+  Generated tier list: `design/TIER-LIST.md` (`npx tsx sim/tierlist.ts`).
+- **Nov 2026 nerfs**: Discount Countermeasures block once per turn, no refund; Temporal Jump extra
+  turn starts with a 3-card hand.
+- **Dec 2026 content patch** (commit 2fe0dfb): Tycoon +1 credit/turn; new captains Mechanic and
+  Quartermaster; Stasis Locker; mission replacements face-down unless a player is present;
+  Countermeasures block is the defender's choice (`blockHazard` pending, commit 3dae44c).
+- **Dec 2026 rulings**: no Wanderer nerf, no second Temporal Jump nerf, Forbidden Artifact
+  laundering is intentional, Pirate unchanged. Game-show theme dropped. Details in `CLAUDE.md`.
+- **Dec 2026 UI**: tabletop layout + real v4 card art; fresh-eyes playtests → `InstallPicker`,
+  `GameToasts`, why-disabled tooltips, full-screen transactional market, shared
+  `abilityUseLocked` gate (Pirate/Broker UI fix), AI watchdog, `window.rbrStore` dev handle.
+- **Tests**: 160 (`GameEngine.test.ts` + `GameEngineV4.test.ts`). Server `/health` → `version: 5`.
+- **Open UX items** from the playtests: autosave, rematch button, end-game scoring breakdown,
+  in-app rules, Esc unwinding one modal layer, ability-strip overflow at ≤1366px.
+- **Pending tooling note**: `sync/sheet-config.ts` targets the v4 tabs; older one-off scripts in
+  `sync/` (build-v3-missions, build-v4-sheets, patch-*) are history — don't re-run them.
+
+---
+
+**Everything below this line is the pre-December log (Feb → Apr 2026).**
 
 ## April 2026 Session Summary (most recent work)
 
@@ -254,8 +286,8 @@ GameEngine.ts: dispatch(state, action) → mutated state
 ### Minor
 - **"should apply buy discount" test**: intermittently flaky in watch mode (passes in `npx vitest run`). Pre-existing issue, not caused by recent changes. The test expects credits=9 after buying a discounted card but sometimes gets 10.
 - **Synced Loop card**: "play extra card" is meaningless since card plays are unlimited. Could be redesigned.
-- **Replaced missions**: always revealed when swapped in, reduces exploration element for mid/deep space.
-- **Server-side validation**: server trusts client state, no server-side game logic validation.
+- ~~**Replaced missions**: always revealed when swapped in~~ — FIXED Dec 2026: replacements arrive face-down unless a player is at that location.
+- ~~**Server-side validation**~~ — DONE Apr 2026: the server runs the authoritative engine.
 
 ### Future Enhancements
 - Server-side game state validation
@@ -271,8 +303,8 @@ GameEngine.ts: dispatch(state, action) → mutated state
 
 1. `npm install && npm run dev` — start client dev server
 2. `cd server && npm install && npm run dev` — start local WebSocket server
-3. `npx vitest run` — verify all 70 tests pass
-4. Read this file for current state
+3. `npx vitest run` — verify all 160 tests pass
+4. Read `CLAUDE.md` for current state (this file is mostly history)
 5. Check `suggestedFixes.md` for original issue list (most now fixed)
 6. Check `brainstorm.md` for future feature ideas
 
@@ -289,22 +321,22 @@ GameEngine.ts: dispatch(state, action) → mutated state
 ## Game Rules Quick Reference
 
 ### Turn Structure
-1. **Initial Phase**: Apply installations (player allocates powerChoice if any) → captain start abilities → reveal hazards
+1. **Initial Phase**: Apply installations (player allocates powerChoice if any) → captain start abilities → reveal hazards. Power is NOT reset (it persists).
 2. **Action Phase**: Play cards, activate systems, move, missions, buy, install (any order/count)
-3. **Cleanup Phase**: Discard all, draw 5, check victory (25 Fame triggers final round)
+3. **Cleanup Phase**: Discard all (Quartermaster/Stasis Locker keeps), credits reset, draw 5, check victory (25 Fame → finish the round)
 
-### System Abilities (once per turn each)
-| System | 1 Power | 3 Power |
+### System Abilities (once per turn each) — v4 values
+| System | Cheap | Expensive |
 |--------|---------|---------|
-| Weapons | Hazard at location | Hazard anywhere |
-| Computers | Draw 1 card | Draw 3 keep 1 |
-| Engines | Move 1 space | — |
-| Logistics | +1 credit | Trash a card |
+| Weapons | 2⚡: hazard (from deck) to a player at your location | 3⚡: hazard FROM YOUR HAND to any player |
+| Computers | 1⚡: draw 1 card | 3⚡: draw 3 keep 1 |
+| Engines | 1⚡: move 1 space (repeatable) | — |
+| Logistics | 1⚡: +1 credit | 3⚡: trash a card |
 
 ### Key Constants
 - `STARTING_POWER = 1` per system (modified by captain)
 - `MAX_POWER = 6` per system
 - `HAND_SIZE = 5`
-- `VICTORY_THRESHOLD = 25` Fame (was 20, consider if this changed)
+- `VICTORY_THRESHOLD = 25` Fame
 - Starting deck: 10 cards (6x Supply Check, 3x Cheap Battery, 1x Basic Engines)
 - All players start at location 1 with 0 credits

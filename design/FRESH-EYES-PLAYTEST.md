@@ -1,5 +1,11 @@
 # Fresh-Eyes Playtest Report
 
+> **Verification & follow-up (Dec 6 2026).** Every claim below was re-tested live before acting.
+> - **Confirmed and FIXED** (commit c540007): the Pirate's unlimited Weapons was dead in the UI (engine was right, every ability row greyed it — now gated by the shared `abilityUseLocked`), and the Pirate AI hang (scorer proposed COMPLETE_MISSION forever; `AIEngine.canCompleteMission` now mirrors the Pirate rule and `processAITurn` has a watchdog).
+> - **Addressed by the UI feedback pass** (commit 0b173d5): silent refusals now explain themselves in a toast; install uses a titled system picker; stack browsing has an on-screen affordance; why-disabled tooltips on market buttons; the full-screen market is transactional (commit 3a48ed8).
+> - **Not bugs**: installs are NOT station-gated — the "silent no-op" was the un-hovered two-step dropdown. Hazard delivery works; it landed silently in the target's discard (now toasted). Second Data Breach: unverified.
+> - **Design feedback stands** (starter deck Supply Check count, 2p Pirate feel, AI never defends) and is tracked in `CLAUDE.md` → Design rulings. Still open: autosave, rematch button, scoring breakdown at game end, in-app rules, Esc unwinding one layer, ability-strip overflow at ≤1366px.
+
 *Hired-gun playtester, no prior knowledge of the design docs. Three sessions against the AI on the local build (Dec 2026): one full 2p game to completion, one aborted 2p game, one 6-round 2p probe. Rules knowledge came only from GENCON-RULES-REFERENCE.md and what the screen told me.*
 
 **Sessions played:**

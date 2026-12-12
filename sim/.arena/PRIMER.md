@@ -16,7 +16,8 @@ stress-testing balance — flag anything degenerate/confusing/exploitable.
   L2–6 hidden until someone visits. Near(L1-2)=2 fame, mid(L3-4)=3-4, deep(L5-6)=5-6. **Near
   space totals only 20 fame, so you must push outward to reach 25.** Mission = be there, pay
   the required power (permanently) → gain fame + reward. One completion per location per turn;
-  completed missions are replaced at end of turn.
+  completed missions are replaced at end of turn — the replacement is FACE-DOWN unless someone
+  is standing at that location when it lands (so a Wanderer can re-trigger on it later).
 - **Markets**: once per TURN (total, not per station) while AT a station you may `reveal` one
   face-down stack — it then stays open PERMANENTLY for both players. You may buy ANY card from
   any open stack at your station (Tier 1 stacks start open).
@@ -35,9 +36,15 @@ stress-testing balance — flag anything degenerate/confusing/exploitable.
   immediately when installed** (benefits start the turn you get them). Installing is the main
   way to scale. Use `install:Title:system` / `buyinstall:Title:system` to pick the slot.
 - Mission "gear" rewards also start working the turn you earn them, then fire each turn start.
-  One gear slot per system; only another gear replaces it.
+  One gear slot per system; only another gear replaces it. Gear with an end-game penalty
+  (Forbidden Artifact −2) only counts if still installed at game end — replacing it is legal play.
 - Game end: reaching 25 fame finishes the round (players after you in turn order still go),
   then highest fame wins. Ties: most hazards held → most missions → most credits.
+- Cleanup keeps: the Quartermaster keeps up to 2 hand cards at cleanup and a Stasis Locker
+  install keeps 1 (they stack); kept cards count toward the 5-card draw-up.
+- Discount Countermeasures: when a hazard is given to you while you hold it, YOU decide (as a
+  pending prompt) whether to discard a hand card to block, or decline and take the hazard.
+  A blocked give refunds the attacker nothing.
 
 ## How to play your turn (command line; cwd = project root)
 1. See your POV + numbered legal menu (shows only the current player — that's you):
@@ -69,7 +76,10 @@ stress-testing balance — flag anything degenerate/confusing/exploitable.
      end                             END your turn — REQUIRED as the final step
    Output prints ✓/✗ per step (✗ includes a reason, e.g. "need 5 credits, have 3") then your new state.
    If a pending decision interrupts, `view` shows it as a numbered menu — answer with
-   `npx tsx sim/arena.ts act <index>`.
+   `npx tsx sim/arena.ts act <index>`. Two pendings can land on you OUTSIDE your own turn and
+   are always yours to answer: **blockHazard** (an opponent gave you a hazard while you hold
+   Countermeasures — pick the card to pitch, or decline) and **keepCards** (Quartermaster /
+   Stasis Locker at cleanup — pick cards to keep one at a time, then "done").
 
 ## Rules of engagement
 - Play exactly ONE turn (your current turn); make `end` the final step.

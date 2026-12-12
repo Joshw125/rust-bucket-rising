@@ -1,5 +1,7 @@
 # Fresh Eyes Gameplay Review — 2026-12-05
 
+> **Verification & follow-up (Dec 6 2026).** The two "blocking" subsystem claims in §5a were **both false**, verified end-to-end in the real UI: a market install (Weapons Core, bought and installed) and a hazard delivery (Static Overload arriving in the target's discard) both worked. Root causes were UI discoverability — hover-gated buttons that swallow un-hovered clicks, a two-step install dropdown whose first click looked like a no-op, and hazard delivery that changed nothing visible for the giver. All three are addressed by the Dec 2026 UI feedback pass (titled `InstallPicker`, hazard-event toasts, refusal explanations — commit 0b173d5). **The balance reads in §5b–§6 therefore stand without the asterisk**, with one caveat: the AI opponent never attacks, so defence and the hazard axis are still under-tested here; the reasoning-arena campaign (`sim/.arena/SWISS.md`) covers them. Forgotten Vault's trash rider: unverified. The §6 suggestions overlap the standing design list in `CLAUDE.md` (Supply Check count, Tycoon — since buffed, leader pressure, Countermeasures play-value).
+
 Hired playtester, no prior knowledge of design intent. Played in the digital build as a stand-in
 for cardboard. Rules learned from GENCON-RULES-REFERENCE.md only. One environment note: my test
 rig rendered card art too small to read, so I read card text from the data files exactly as a

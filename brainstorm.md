@@ -1,5 +1,7 @@
 # Rust Bucket Rising - Brainstorm: New Mechanics & Ideas
 
+> **Status (Dec 2026): historical idea list (Feb 2026).** Nothing here is committed; several items (secret objectives, events) remain open ideas. Current design priorities and rulings live in `CLAUDE.md`.
+
 **From design exploration session — February 2026**
 
 These are outside-the-box ideas for mechanics that could make the game more fun, more replayable, and more unique. None of these are "fixes" — they're new features to consider. Roughly ordered by implementation effort (easiest first).
