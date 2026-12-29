@@ -8,12 +8,12 @@ a decision or a number from playtests; nothing here is invented to fill them.*
 | Field | Value |
 |---|---|
 | Primary name | Rust Bucket Rising |
-| Year | **TODO** (2026 if the GenCon kit counts as the first release; otherwise leave blank until published) |
+| Year | 2028 (planned release; may change) |
 | Players | 2–4 |
 | Best with | **TODO** (from playtest data) |
-| Playing time | **TODO** (the GenCon feedback sheets recorded teach and play time; use the median) |
-| Suggested age | **TODO** (comparable deck-builders with direct interaction list 12+ or 14+) |
-| Designer | **TODO** (your name as on your BGG person page) |
+| Playing time | 45–90 minutes |
+| Suggested age | 10+ |
+| Designer | Joshua Williams |
 | Artist | **TODO** (current card art credit, or leave blank until art is commissioned) |
 | Publisher | (Self-Published) for now; change when signed |
 

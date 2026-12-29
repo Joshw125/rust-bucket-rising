@@ -14,8 +14,8 @@ A competitive deck-builder where your best cards leave your deck and become part
 | | |
 |---|---|
 | Players | 2–4 |
-| Play time | **TODO** min |
-| Age | **TODO**+ |
+| Play time | 45–90 min |
+| Age | 10+ |
 | Category | Deck-builder, mid-weight, direct interaction |
 | Status | Fully playable. Physical prototype kit run at GenCon 2026; free online version live. |
 
@@ -78,7 +78,7 @@ your deck and pays out every turn. By the end, the heap you started with is a sh
 
 ## Contact
 
-**TODO**: designer name · email · Discord invite · BoardGameGeek page
+Joshua Williams, designer · **TODO**: email · Discord invite · BoardGameGeek page
 
 ---
 
