@@ -4,6 +4,14 @@
 tabletop playtest servers do. Menu names in Discord change often; if a setting is not where this
 says, search Server Settings for the feature name. Sources are at the bottom.*
 
+## Status (applied Dec 29, 2026)
+
+The layout, roles, safety settings, AutoMod rules, welcome post, welcome screen, rules screening
+and onboarding question below were applied to the live server by a temporary setup bot. Differences
+from the plan: the original `#playtesting` channel was renamed `#find-a-game` (history kept), and
+voice channels sit in their own TABLES category. Still manual: two-factor on the owner account,
+assigning the Designer role, the permanent invite link, and the first scheduled game night.
+
 ## The one question first
 
 Discord's own advice is to decide what you want people to **do** in the server before adding
