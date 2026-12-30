@@ -9,6 +9,7 @@ import { SimulationMode } from './components/SimulationMode';
 import { OnlineLobby } from './components/OnlineLobby';
 import { Toast } from './components/Toast';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard';
+import { HowToPlay } from './components/HowToPlay';
 
 // Small badge pinned at the top-center during online games. Shows "Online"
 // normally and "Syncing…" while we're waiting for the server to broadcast
@@ -45,11 +46,13 @@ function MainMenu({
   onOnlinePlay,
   onSimulation,
   onAnalytics,
+  onHowToPlay,
 }: {
   onNewGame: () => void;
   onOnlinePlay: () => void;
   onSimulation: () => void;
   onAnalytics: () => void;
+  onHowToPlay: () => void;
 }) {
   return (
     <div className="min-h-screen relative text-white flex items-center justify-center p-6">
@@ -110,11 +113,11 @@ function MainMenu({
             📊 Analytics
           </button>
           <button
-            className="w-full py-4 rounded-xl font-bold text-xl transition-all
-                       bg-slate-800/70 text-slate-500 border border-slate-700/50 cursor-not-allowed"
-            disabled
+            onClick={onHowToPlay}
+            className="w-full py-4 rounded-xl font-bold text-xl transition-all hover:scale-[1.02] text-amber-100
+                       bg-slate-800/80 hover:bg-slate-700/80 border border-amber-500/40"
           >
-            How to Play (Coming Soon)
+            How to Play
           </button>
         </div>
 
@@ -153,10 +156,11 @@ function MainMenu({
 // Main App Component
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Screen = 'menu' | 'setup' | 'game' | 'simulation' | 'online' | 'analytics';
+type Screen = 'menu' | 'setup' | 'game' | 'simulation' | 'online' | 'analytics' | 'howto';
 
 function App() {
   const [screen, setScreen] = useState<Screen>('menu');
+  const [showRules, setShowRules] = useState(false);
   const [isOnlineGame, setIsOnlineGame] = useState(false);
   const [localPlayerIndex, setLocalPlayerIndex] = useState<number | null>(null);
   const initGame = useGameStore((s) => s.initGame);
@@ -313,6 +317,7 @@ function App() {
           onOnlinePlay={() => setScreen('online')}
           onSimulation={() => setScreen('simulation')}
           onAnalytics={() => setScreen('analytics')}
+          onHowToPlay={() => setScreen('howto')}
         />
       );
       break;
@@ -332,6 +337,10 @@ function App() {
 
     case 'analytics':
       screenEl = <AnalyticsDashboard onBack={() => setScreen('menu')} />;
+      break;
+
+    case 'howto':
+      screenEl = <HowToPlay onBack={() => setScreen('menu')} />;
       break;
 
     case 'setup':
@@ -367,6 +376,13 @@ function App() {
           >
             ← Quit
           </button>
+          <button
+            onClick={() => setShowRules(true)}
+            className="fixed top-4 left-24 px-4 py-2 bg-slate-800/80 hover:bg-slate-700 rounded-lg text-white text-sm transition-colors z-50"
+          >
+            ? Rules
+          </button>
+          {showRules && <HowToPlay onClose={() => setShowRules(false)} />}
           {isOnlineGame && <OnlineStatusBadge />}
         </div>
       );

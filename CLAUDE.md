@@ -37,7 +37,7 @@ and ratings; those are print-parity text and get scrubbed with the next card-tex
 | `CLAUDE.md` (this file) | **Live.** Project guide, rulings, divergence tracker. |
 | `README.md` | **Live.** Public overview, local dev, deploy. |
 | `RULEBOOK.md` | **Live.** Full player rulebook for the v4 live ruleset (rewritten Dec 2026). |
-| `design/GENCON-RULES-REFERENCE.md` | **Live.** One-page quick rules; `design/player-reference-card.html` is its print layout. |
+| `design/GENCON-RULES-REFERENCE.md` | **Live.** One-page quick rules; `design/player-reference-card.html` is its print layout and `src/components/HowToPlay.tsx` is its in-app version (main menu + in-game "? Rules"). Rules prose is duplicated in all three: change them together. The in-app captain and hazard tables read `shared/data`. |
 | `design/TIER-LIST.md` | **Generated** by `npx tsx sim/tierlist.ts` from the arena archives + curated flags in that script. Edit the script, not the .md. |
 | `sim/.arena/SWISS.md`, `sim/.arena/PRIMER.md` | **Live.** Reasoning-arena campaign record and the seat-brain primer. |
 | `design/FRESH-EYES-*.md` | Dec 2026 playtest reports, with a verification postscript (several "broken" claims were UI-discoverability, not engine bugs). |
